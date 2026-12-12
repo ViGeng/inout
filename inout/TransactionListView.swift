@@ -12,6 +12,7 @@ struct TransactionListView: View {
         animation: .default)
     private var items: FetchedResults<Item>
     @State private var showingAddItemView = false
+    @State private var importing = false
     @State private var showImporter = false
     @State private var showExporter = false
     @State private var exportDocument = CSVDocument(text: "")
@@ -21,66 +22,64 @@ struct TransactionListView: View {
     @State private var showDuplicateSettings = false
     @State private var duplicateCriteria = CSVManager.DuplicateCriteria.default
 
-    private var groupedItems: [Date: [Item]] {
-        groupItemsByDate(items: filteredItems)
-    }
-
-    private var sortedGroupedItems: [(Date, [Item])] {
-        groupedItems.sorted { $0.key > $1.key }
-    }
-
-    var filteredItems: [Item] {
-        items.filter { item in
-            searchText.isEmpty ||
-            item.title?.localizedCaseInsensitiveContains(searchText) ?? false ||
-            item.category?.localizedCaseInsensitiveContains(searchText) ?? false ||
-            item.notes?.localizedCaseInsensitiveContains(searchText) ?? false ||
-            item.currency?.localizedCaseInsensitiveContains(searchText) ?? false ||
-            (item.amount?.stringValue.localizedCaseInsensitiveContains(searchText) ?? false)
-        }
-    }
-
     var body: some View {
-        NavigationView {
-            VStack {
-                SearchBar(text: $searchText)
-                    .padding(.top)
-
-                List {
-                    ForEach(sortedGroupedItems, id: \.0) { (date, items) in
-                        Section(header: Text(date, style: .date)) {
-                            ForEach(items) { item in
-                                NavigationLink(destination: ItemDetailView(item: item)) {
-                                    HStack {
-                                        VStack(alignment: .leading) {
-                                            Text(item.title ?? "No Title")
-                                                .font(.headline)
-                                            Text(item.category ?? "No Category")
-                                                .font(.subheadline)
-                                        }
-                                        Spacer()
-                                        VStack(alignment: .trailing) {
-                                            Text("\(item.amount?.stringValue ?? "") \(item.currency ?? "")")
-                                                .foregroundColor(item.type == "Income" ? .green : .blue)
-                                            Text(item.timestamp ?? Date(), formatter: itemFormatter)
-                                                .font(.caption)
-                                                .foregroundColor(.gray)
+        let query = RecordSearch(searchText)
+        let filtered = items.filter {
+            query.matches($0.amount, fields: $0.title, $0.category.nonblank(or: "Uncategorized"), $0.notes, $0.currency, $0.type, $0.type == "Outcome" ? "Expense" : nil)
+        }
+        let sortedGroupedItems = groupItemsByDate(items: filtered).sorted { $0.key > $1.key }
+        RecordBrowser(records: filtered, name: "Transaction", icon: "list.bullet.rectangle",
+                      search: $searchText, add: { showingAddItemView = true }) { selection in
+            List(selection: selection) {
+                ForEach(sortedGroupedItems, id: \.0) { (date, items) in
+                    Section(header: Text(date, style: .date)) {
+                        ForEach(items) { item in
+                            NavigationLink(value: item.objectID) {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        let title = item.title.nonblank(or: "")
+                                        let category = item.category.nonblank(or: "Uncategorized")
+                                        let subtitle = title.isEmpty ? item.notes.nonblank(or: "") : category
+                                        Text(title.isEmpty ? category : title)
+                                            .font(.headline).lineLimit(2)
+                                        if !subtitle.isEmpty {
+                                            Text(subtitle)
+                                                .foregroundStyle(.secondary)
+                                                .font(.subheadline).lineLimit(1)
                                         }
                                     }
-                                }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        delete(item: item)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
+                                    Spacer()
+                                    VStack(alignment: .trailing) {
+                                        Text(displayAmount(item.amount, currency: item.currency, income: item.type == "Income"))
+                                            .monospacedDigit()
+                                            .fontWeight(.medium)
+                                            .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
+                                        Text(item.timestamp ?? Date(), style: .time)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
                             }
-                            .onDelete(perform: { indexSet in
-                                deleteItems(for: date, at: indexSet)
-                            })
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    delete([item])
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                         }
+                        .onDelete(perform: { indexSet in
+                            delete(indexSet.map { items[$0] })
+                        })
                     }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if importing {
+                    ProgressView("Importing transactions…")
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(.regularMaterial)
                 }
             }
             .navigationTitle("Transactions")
@@ -103,13 +102,15 @@ struct TransactionListView: View {
                             Label("Import Settings", systemImage: "gear")
                         }
                     } label: {
-                        Image(systemName: "square.and.arrow.down.on.square")
+                        Label("Import and Export", systemImage: "square.and.arrow.down.on.square")
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: { showingAddItemView.toggle() }) {
-                        Label("Add Item", systemImage: "plus")
+                        Label("Add Transaction", systemImage: "plus")
                     }
+                    .accessibilityIdentifier("transaction.add")
+                    .help("Add Transaction")
                 }
                 #else
                 ToolbarItem {
@@ -129,58 +130,59 @@ struct TransactionListView: View {
                             Label("Import Settings", systemImage: "gear")
                         }
                     } label: {
-                        Image(systemName: "square.and.arrow.down.on.square")
+                        Label("Import and Export", systemImage: "square.and.arrow.down.on.square")
                     }
                 }
                 ToolbarItem {
                     Button(action: { showingAddItemView.toggle() }) {
-                        Label("Add Item", systemImage: "plus")
+                        Label("Add Transaction", systemImage: "plus")
                     }
+                    .accessibilityIdentifier("transaction.add")
+                    .help("Add Transaction")
                 }
                 #endif
             }
             .sheet(isPresented: $showingAddItemView) {
                 AddItemView()
             }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
                 switch result {
                 case .success(let url):
                     importCSV(from: url)
                 case .failure(let error):
-            alertTitle = "Import Error"
-            alertMessage = error.localizedDescription
-            showAlert = true
+                    alertTitle = "Import Error"
+                    alertMessage = error.localizedDescription
+                    showAlert = true
                 }
             }
-            .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .commaSeparatedText, defaultFilename: defaultExportFilename()) { _ in }
-        .alert(isPresented: $showAlert) { Alert(title: Text(alertTitle), message: Text(alertMessage), dismissButton: .default(Text("OK"))) }
-        .sheet(isPresented: $showDuplicateSettings) {
-            DuplicateSettingsView(criteria: $duplicateCriteria)
-        }
-        }
-    }
-
-    private func deleteItems(for date: Date, at offsets: IndexSet) {
-        withAnimation {
-            if let itemsForDate = groupedItems[date] {
-                offsets.map { itemsForDate[$0] }.forEach(viewContext.delete)
-
-                do {
-                    try viewContext.saveWithHaptics()
-                } catch {
-                    // Handle the error appropriately
+            .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .commaSeparatedText,
+                          defaultFilename: defaultExportFilename()) { result in
+                if case .failure(let error) = result {
+                    alertTitle = "Export Error"
+                    alertMessage = error.localizedDescription
+                    showAlert = true
                 }
             }
+            .alert(isPresented: $showAlert) {
+                Alert(title: Text(alertTitle), message: Text(alertMessage), dismissButton: .default(Text("OK")))
+            }
+            .sheet(isPresented: $showDuplicateSettings) {
+                DuplicateSettingsView(criteria: $duplicateCriteria)
+            }
+        } detail: { item in
+            ItemDetailView(item: item)
         }
+        .disabled(importing)
     }
 
-    private func delete(item: Item) {
+    private func delete(_ items: [Item]) {
         withAnimation {
-            viewContext.delete(item)
             do {
-                try viewContext.saveWithHaptics()
+                try PhotoManager.shared.delete(items, in: viewContext)
             } catch {
-                // Handle the error appropriately
+                alertTitle = "Delete Error"
+                alertMessage = error.localizedDescription
+                showAlert = true
             }
         }
     }
@@ -196,29 +198,18 @@ extension TransactionListView {
     }
 
     private func importCSV(from url: URL) {
-        let needsAccess = url.startAccessingSecurityScopedResource()
-        defer {
-            if needsAccess {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-        do {
-            let data = try Data(contentsOf: url)
-            guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .ascii) else {
+        guard !importing, let coordinator = viewContext.persistentStoreCoordinator else { return }
+        importing = true
+        Task { @MainActor in
+            defer { importing = false }
+            do {
+                let result = try await CSVManager.importFile(url, coordinator: coordinator, criteria: duplicateCriteria)
+                alertTitle = "Import Complete"
+                alertMessage = "Imported: \(result.imported)\nSkipped: \(result.skipped)\nDuplicates: \(result.duplicates)"
+            } catch {
                 alertTitle = "Import Error"
-                alertMessage = "Unable to read file as text."
-                showAlert = true
-                return
+                alertMessage = error.localizedDescription
             }
-
-            let bg = PersistenceController.shared.container.newBackgroundContext()
-            let result = try CSVManager.importItemsFromCSV(text, into: bg, duplicateCriteria: duplicateCriteria)
-            alertTitle = "Import Complete"
-            alertMessage = "Imported: \(result.imported)\nSkipped: \(result.skipped)\nDuplicates: \(result.duplicates)"
-            showAlert = true
-        } catch {
-            alertTitle = "Import Error"
-            alertMessage = error.localizedDescription
             showAlert = true
         }
     }

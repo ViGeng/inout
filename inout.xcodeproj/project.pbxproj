@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		ABBB00010000000000000001 /* inout.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = ABBB00010000000000000002 /* inout.xcdatamodeld */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		B668601E2E0957530004740D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -24,6 +28,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		ABBB00010000000000000003 /* In_out.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = In_out.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyPhotos.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacySubscriptions.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyTransactions.xcdatamodel; sourceTree = "<group>"; };
 		B66860072E0957520004740D /* inout.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = inout.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B668601D2E0957530004740D /* inoutTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = inoutTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B66860272E0957530004740D /* inoutUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = inoutUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -76,6 +84,7 @@
 			isa = PBXGroup;
 			children = (
 				B66860092E0957520004740D /* inout */,
+				ABBB00010000000000000002 /* inout.xcdatamodeld */,
 				B66860202E0957530004740D /* inoutTests */,
 				B668602A2E0957530004740D /* inoutUITests */,
 				B66860082E0957520004740D /* Products */,
@@ -236,6 +245,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ABBB00010000000000000001 /* inout.xcdatamodeld in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -605,6 +615,22 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCVersionGroup section */
+		ABBB00010000000000000002 /* inout.xcdatamodeld */ = {
+			isa = XCVersionGroup;
+			children = (
+				ABBB00010000000000000003 /* In_out.xcdatamodel */,
+				ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */,
+				ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */,
+				ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */,
+			);
+			currentVersion = ABBB00010000000000000003 /* In_out.xcdatamodel */;
+			path = inout.xcdatamodeld;
+			sourceTree = "<group>";
+			versionGroupType = wrapper.xcdatamodel;
+		};
+/* End XCVersionGroup section */
 	};
 	rootObject = B6685FFF2E0957520004740D /* Project object */;
 }

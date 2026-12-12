@@ -71,46 +71,21 @@ func groupItemsByDate(items: [Item]) -> [Date: [Item]] {
 extension NSManagedObjectContext {
     func saveWithHaptics() throws {
         do {
-            try deleteOrphanedPhotos()
             try save()
             HapticManager.shared.playSuccess()
         } catch {
+            rollback()
             throw error
-        }
-    }
-
-    private func deleteOrphanedPhotos() throws {
-        let fetchRequest: NSFetchRequest<Photo> = Photo.fetchRequest()
-        let allPhotos = try self.fetch(fetchRequest)
-        let activeFilenames = allPhotos.compactMap { $0.item != nil ? $0.filename : nil }
-        
-        let photoManager = PhotoManager.shared
-        for photo in allPhotos {
-            if photo.item == nil {
-                if let filename = photo.filename, !activeFilenames.contains(filename) {
-                    photoManager.deletePhoto(photo: photo, context: self)
-                }
-            }
         }
     }
 }
 
 // MARK: - Subscription Helpers
 
-/// Map a textual cycle unit to Calendar.Component
-func subscriptionComponent(for unit: String) -> Calendar.Component {
-    switch unit.lowercased() {
-    case "day", "daily": return .day
-    case "week", "weekly": return .weekOfYear
-    case "year", "yearly", "annually": return .year
-    default: return .month
-    }
-}
-
 /// Human-friendly description for a subscription cycle (e.g., "monthly", "every 3 months").
 func describeSubscriptionCycle(count: Int, unit: String) -> String {
     let n = max(1, count)
-    let u = unit.lowercased()
+    guard let u = SubscriptionSchedule.Unit(unit)?.rawValue.lowercased() else { return "Unknown cycle" }
     if n == 1 {
         switch u {
         case "day": return "daily"
@@ -124,50 +99,23 @@ func describeSubscriptionCycle(count: Int, unit: String) -> String {
     }
 }
 
-/// Compute the next renewal date given a subscription definition.
-func computeNextRenewalDate(startDate: Date, cycleUnit: String, cycleCount: Int, endDate: Date?) -> Date? {
-    let component = subscriptionComponent(for: cycleUnit)
-    let count = max(1, cycleCount)
-    let cal = Calendar.current
-    // Fast-forward using dateComponents if possible
-    var next = startDate
-    if next < Date() {
-        // Roughly estimate how many cycles have passed to jump ahead
-        let estimate: Int = {
-            switch component {
-            case .day:
-                let days = cal.dateComponents([.day], from: startDate, to: Date()).day ?? 0
-                return max(0, days / count)
-            case .weekOfYear:
-                let weeks = cal.dateComponents([.weekOfYear], from: startDate, to: Date()).weekOfYear ?? 0
-                return max(0, weeks / count)
-            case .year:
-                let years = cal.dateComponents([.year], from: startDate, to: Date()).year ?? 0
-                return max(0, years / count)
-            default:
-                let months = cal.dateComponents([.month], from: startDate, to: Date()).month ?? 0
-                return max(0, months / count)
-            }
-        }()
-        if estimate > 0, let jumped = cal.date(byAdding: component, value: estimate * count, to: startDate) {
-            next = jumped
-        }
-        while next < Date(), let advanced = cal.date(byAdding: component, value: count, to: next) {
-            next = advanced
-        }
+func renewalStatus(for subscription: Subscription, now: Date = Date()) -> String {
+    guard let schedule = SubscriptionSchedule(subscription) else { return "—" }
+    let previous = max(now, subscription.lastGeneratedDate ?? now)
+    guard let next = schedule.next(after: previous) else { return "Ended" }
+    let label = schedule.next(after: next) == nil ? "Final" : "Next"
+    return "\(label): \(dateOnlyFormatter.string(from: next))"
+}
+
+/// Keep entered precision while displaying the user's decimal separator.
+func displayAmount(_ amount: NSDecimalNumber?, currency: String?, income: Bool = false,
+                   locale: Locale = .current) -> String {
+    let value = amount ?? .zero
+    var digits = value.stringValue
+    if let dot = digits.firstIndex(of: "."), digits[dot...].count == 2 {
+        digits += "0"
     }
-    if let end = endDate, next > end { return nil }
-    return next
+    digits = digits.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+    let prefix = income && value.compare(NSDecimalNumber.zero) == .orderedDescending ? "+" : ""
+    return [prefix + digits, currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
 }
-
-/// Determine whether a given next renewal is the final one before the subscription ends.
-func isFinalSubscriptionRenewal(nextDate: Date, cycleUnit: String, cycleCount: Int, endDate: Date?) -> Bool {
-    guard let end = endDate else { return false }
-    let cal = Calendar.current
-    let component = subscriptionComponent(for: cycleUnit)
-    let count = max(1, cycleCount)
-    guard let following = cal.date(byAdding: component, value: count, to: nextDate) else { return false }
-    return following > end
-}
-
-

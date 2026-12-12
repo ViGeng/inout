@@ -7,26 +7,23 @@ struct SubscriptionDetailView: View {
 
     var body: some View {
         Form {
-            Section(header: Text("Subscription Details")) {
+            Section(header: Text("Recurring Transaction")) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-                    GridRow { Text("Title").foregroundColor(.gray); Text(subscription.title ?? "N/A") }
-                    GridRow { Text("Amount").foregroundColor(.gray); Text("\(subscription.amount?.stringValue ?? "0") \(subscription.currency ?? "")") }
-                    GridRow { Text("Cycle").foregroundColor(.gray); Text(cycleText) }
-                    GridRow { Text("From").foregroundColor(.gray); Text(subscription.startDate ?? Date(), formatter: dateOnlyFormatter) }
-                    if let end = subscription.endDate { GridRow { Text("To").foregroundColor(.gray); Text(end, formatter: dateOnlyFormatter) } }
+                    if let title = subscription.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        GridRow { Text("Title").foregroundStyle(.secondary); Text(title) }
+                    }
+                    GridRow { Text("Category").foregroundStyle(.secondary); Text(subscription.category.nonblank(or: "Uncategorized")) }
+                    GridRow { Text("Amount").foregroundStyle(.secondary); Text(displayAmount(subscription.amount, currency: subscription.currency)).monospacedDigit() }
+                    GridRow { Text("Type").foregroundStyle(.secondary); Text(subscription.type == "Outcome" ? "Expense" : subscription.type.nonblank(or: "Unknown")) }
+                    GridRow { Text("Repeat").foregroundStyle(.secondary); Text(cycleText.capitalized) }
+                    GridRow { Text("From").foregroundStyle(.secondary); Text(subscription.startDate ?? Date(), formatter: dateOnlyFormatter) }
+                    if let end = subscription.endDate { GridRow { Text("To").foregroundStyle(.secondary); Text(end, formatter: dateOnlyFormatter) } }
                     GridRow {
-                        Text("Status").foregroundColor(.gray)
-                        if let end = subscription.endDate, let start = subscription.startDate, computeNextRenewalDate(startDate: start, cycleUnit: subscription.cycleUnit ?? "month", cycleCount: Int(subscription.cycleCount), endDate: subscription.endDate) == nil, Date() > end {
-                            Text("Ended")
-                        } else if let start = subscription.startDate, let next = computeNextRenewalDate(startDate: start, cycleUnit: subscription.cycleUnit ?? "month", cycleCount: Int(subscription.cycleCount), endDate: subscription.endDate) {
-                            let final = isFinalSubscriptionRenewal(nextDate: next, cycleUnit: subscription.cycleUnit ?? "month", cycleCount: Int(subscription.cycleCount), endDate: subscription.endDate)
-                            Text(final ? "Final: \(dateOnlyFormatter.string(from: next))" : "Next: \(dateOnlyFormatter.string(from: next))")
-                        } else {
-                            Text("—")
-                        }
+                        Text("Status").foregroundStyle(.secondary)
+                        Text(renewalStatus(for: subscription))
                     }
                     if let notes = subscription.notes, !notes.isEmpty {
-                        GridRow(alignment: .top) { Text("Notes").foregroundColor(.gray); Text(notes) }
+                        GridRow(alignment: .top) { Text("Notes").foregroundStyle(.secondary); Text(notes) }
                     }
                 }
             }

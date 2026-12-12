@@ -10,6 +10,16 @@ struct CategoryManagementView: View {
     @State private var newCategoryName: String = ""
     @State private var newCategoryType: String = "Outcome"
 
+    @State private var saveFailed = false
+
+    private var trimmedName: String { newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var canAdd: Bool {
+        !trimmedName.isEmpty && !categories.contains {
+            $0.type == newCategoryType && $0.name?.caseInsensitiveCompare(trimmedName) == .orderedSame
+        }
+    }
+
     private let types = ["Income", "Outcome"]
 
     var body: some View {
@@ -19,14 +29,14 @@ struct CategoryManagementView: View {
                     TextField("Name", text: $newCategoryName)
                     Picker("Type", selection: $newCategoryType) {
                         ForEach(types, id: \.self) {
-                            Text($0)
+                            Text($0 == "Outcome" ? "Expense" : $0).tag($0)
                         }
                     }
                     .pickerStyle(SegmentedPickerStyle())
                     Button(action: addCategory) {
                         Text("Add Category")
                     }
-                    .disabled(newCategoryName.isEmpty)
+                    .disabled(!canAdd)
                 }
 
                 Section(header: Text("Income Categories")) {
@@ -36,7 +46,7 @@ struct CategoryManagementView: View {
                     .onDelete(perform: deleteIncomeCategories)
                 }
 
-                Section(header: Text("Outcome Categories")) {
+                Section(header: Text("Expense Categories")) {
                     ForEach(categories.filter { $0.type == "Outcome" }) { category in
                         Text(category.name ?? "Unnamed Category")
                     }
@@ -44,21 +54,24 @@ struct CategoryManagementView: View {
                 }
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Manage Categories")
+        .alert("Could not save categories. Please try again.", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     private func addCategory() {
         withAnimation {
             let newCategory = Category(context: viewContext)
-            newCategory.name = newCategoryName
+            newCategory.name = trimmedName
             newCategory.type = newCategoryType
 
             do {
                 try viewContext.saveWithHaptics()
                 newCategoryName = ""
             } catch {
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+                saveFailed = true
             }
         }
     }
@@ -71,8 +84,7 @@ struct CategoryManagementView: View {
             do {
                 try viewContext.saveWithHaptics()
             } catch {
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+                saveFailed = true
             }
         }
     }
@@ -85,8 +97,7 @@ struct CategoryManagementView: View {
             do {
                 try viewContext.saveWithHaptics()
             } catch {
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+                saveFailed = true
             }
         }
     }

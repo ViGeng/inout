@@ -7,138 +7,109 @@ struct DashboardView: View {
         animation: .default)
     private var items: FetchedResults<Item>
 
-    private var monthlyNettoSummaries: [Date: (income: NSDecimalNumber, expenses: NSDecimalNumber, balance: NSDecimalNumber, currency: String)] {
-        let calendar = Calendar.current
-        var summaries: [Date: (income: NSDecimalNumber, expenses: NSDecimalNumber, balance: NSDecimalNumber, currency: String)] = [:]
-
-        for item in items {
-            guard let date = item.timestamp else { continue }
-            let month = calendar.date(from: calendar.dateComponents([.year, .month], from: date))!
-            var summary = summaries[month] ?? (.zero, .zero, .zero, CurrencyConverter.localCurrencyCode)
-
-            let convertedAmount = CurrencyConverter.convertToLocalCurrency(item.amount ?? .zero, from: item.currency ?? "")
-
-            if item.type == "Income" {
-                summary.income = summary.income.adding(convertedAmount)
-            } else {
-                summary.expenses = summary.expenses.adding(convertedAmount)
-            }
-            summary.balance = summary.income.subtracting(summary.expenses)
-            summary.currency = CurrencyConverter.localCurrencyCode
-            summaries[month] = summary
-        }
-        return summaries
-    }
-
-    private var sortedMonthlyNettoSummaries: [(key: Date, value: (income: NSDecimalNumber, expenses: NSDecimalNumber, balance: NSDecimalNumber, currency: String))] {
-        monthlyNettoSummaries.sorted { $0.key > $1.key }
-    }
-
     @State private var searchText = ""
 
-    private var filteredSummaries: [Int: [(key: Date, value: (income: NSDecimalNumber, expenses: NSDecimalNumber, balance: NSDecimalNumber, currency: String))]] {
-        let filtered = searchText.isEmpty ? sortedMonthlyNettoSummaries : sortedMonthlyNettoSummaries.filter { month, summary in
-            let monthString = monthYearFormatter.string(from: month)
-            let yearString = String(Calendar.current.component(.year, from: month))
-            let incomeString = decimalFormatter.string(from: summary.income) ?? ""
-            let expenseString = decimalFormatter.string(from: summary.expenses) ?? ""
-            let balanceString = decimalFormatter.string(from: summary.balance) ?? ""
+    @AppStorage(ExchangeRateHistory.storageKey) private var rateData = Data()
+    @State private var showingRates = false
 
-            return monthString.localizedCaseInsensitiveContains(searchText) ||
-                   yearString.localizedCaseInsensitiveContains(searchText) ||
-                   incomeString.localizedCaseInsensitiveContains(searchText) ||
-                   expenseString.localizedCaseInsensitiveContains(searchText) ||
-                   balanceString.localizedCaseInsensitiveContains(searchText)
-        }
-
-        return Dictionary(grouping: filtered) { (element) -> Int in
-            return Calendar.current.component(.year, from: element.key)
-        }
+    private var currencies: [String] {
+        let imported = items.compactMap { $0.currency?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+        return Set(CurrencyConverter.supportedCurrencies + imported).filter { !$0.isEmpty }.sorted()
     }
 
-    private var sortedYears: [Int] {
-        filteredSummaries.keys.sorted(by: >)
+    private func filteredSummaries(_ all: [MonthlySummary]) -> [Int: [MonthlySummary]] {
+        let summaries = all.filter { summary in
+            if searchText.isEmpty { return true }
+            let values = [
+                monthYearFormatter.string(from: summary.month),
+                String(Calendar.current.component(.year, from: summary.month)),
+                summary.currency,
+                decimalFormatter.string(from: summary.income) ?? "",
+                decimalFormatter.string(from: summary.expenses) ?? "",
+                decimalFormatter.string(from: summary.balance) ?? ""
+            ]
+            return values.contains { $0.localizedCaseInsensitiveContains(searchText) }
+        }
+        return Dictionary(grouping: summaries) { Calendar.current.component(.year, from: $0.month) }
     }
 
     var body: some View {
-        NavigationView {
+        let history = try? ExchangeRateHistory(data: rateData)
+        let summaries = MonthlySummary.group(items, history: history ?? ExchangeRateHistory())
+        let groups = filteredSummaries(summaries)
+        NavigationStack {
             VStack {
-                SearchBar(text: $searchText)
-                    .padding(.top)
+                if history == nil {
+                    Text("Saved rates are unavailable. Showing built-in rates.").foregroundColor(.orange)
+                }
                 List {
-                    ForEach(sortedYears, id: \.self) { year in
+                    if summaries.isEmpty {
+                        Text("Add a transaction to see monthly trends.").foregroundColor(.secondary)
+                    } else if searchText.isEmpty {
+                        MonthlyTrendView(summaries: summaries)
+                    } else if groups.isEmpty {
+                        Text("No matching months").foregroundColor(.secondary)
+                    }
+                    ForEach(groups.keys.sorted(by: >), id: \.self) { year in
                         Section(header: Text(String(year)).font(.headline)) {
-                            ForEach(filteredSummaries[year]!, id: \.key) { month, summary in
-                                NavigationLink(destination: MonthlySummaryDetailView(month: month)) {
-                                    HStack {
-                                        VStack(alignment: .leading) {
-                                            Text("\(month, formatter: monthYearFormatter)")
-                                                .font(.headline)
-                                            Grid(alignment: .leading, horizontalSpacing: 4, verticalSpacing: 0) {
-                                                GridRow {
-                                                    Text("Income:")
-                                                        .gridColumnAlignment(.leading)
-                                                    Text("\(decimalFormatter.string(from: summary.income) ?? "0") \(summary.currency)")
-                                                        .foregroundColor(.green)
-                                                        .gridColumnAlignment(.trailing)
-                                                }
-                                                GridRow {
-                                                    Text("Outcome:")
-                                                        .gridColumnAlignment(.leading)
-                                                    Text("\(decimalFormatter.string(from: summary.expenses) ?? "0") \(summary.currency)")
-                                                        .foregroundColor(.blue)
-                                                        .gridColumnAlignment(.trailing)
-                                                }
-                                            }
-                                            .font(.caption)
-                                        }
-                                        Spacer()
-                                        VStack(alignment: .trailing) {
-                                            Text("\(decimalFormatter.string(from: summary.balance) ?? "0") \(summary.currency)")
-                                                .foregroundColor(summary.balance.doubleValue >= 0 ? .green : .red)
-                                        }
-                                    }
+                            ForEach(groups[year] ?? []) { summary in
+                                NavigationLink(destination: MonthlySummaryDetailView(summary: summary)) {
+                                    MonthlySummaryRow(summary: summary)
                                 }
+                                .accessibilityIdentifier("dashboard.month")
                             }
                         }
                     }
                 }
             }
             .navigationTitle("Dashboard")
+            .searchable(text: $searchText, prompt: "Search months")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showingRates = true } label: {
+                        Label("Exchange Rates", systemImage: "arrow.left.arrow.right.circle")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingRates) {
+                ExchangeRatesView(data: $rateData, currencies: currencies)
+            }
         }
-    }
-    
-    private var summaryBackgroundColor: Color {
-        #if os(iOS)
-        return Color(.systemGray6)
-        #else
-        return Color(NSColor.controlBackgroundColor)
-        #endif
     }
 }
 
-struct SummaryCard: View {
-    let title: String
-    let amount: NSDecimalNumber
-    let color: Color
-    let currency: String?
+private struct MonthlySummaryRow: View {
+    let summary: MonthlySummary
+
+    private func amount(_ value: NSDecimalNumber) -> String {
+        "\(decimalFormatter.string(from: value) ?? "0") \(summary.currency)"
+    }
 
     var body: some View {
-        HStack {
-            Text(title)
-                .font(.subheadline)
-                .foregroundColor(.gray)
-            Spacer()
-            Text("\(decimalFormatter.string(from: amount) ?? "0")\(currency != nil && !currency!.isEmpty ? " " + currency! : "")")
-                .font(.subheadline)
-                .fontWeight(.bold)
-                .foregroundColor(color)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(summary.month, formatter: monthYearFormatter).font(.headline)
+                Spacer()
+                Text(amount(summary.balance)).font(.headline)
+                    .foregroundStyle(summary.balance.doubleValue < 0 ? Color.red : Color.primary)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    Text("Income \(amount(summary.income))")
+                    Text("Expenses \(amount(summary.expenses))")
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Income \(amount(summary.income))")
+                    Text("Expenses \(amount(summary.expenses))")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            if summary.currency != CurrencyConverter.localCurrencyCode {
+                Text("No exchange rate · shown separately").font(.caption).foregroundStyle(.secondary)
+            }
         }
-    }
-}
-
-extension Calendar {
-    func isDate(_ date: Date, inMonthOf referenceDate: Date) -> Bool {
-        return self.isDate(date, equalTo: referenceDate, toGranularity: .month)
+        .monospacedDigit()
+        .padding(.vertical, 4)
     }
 }

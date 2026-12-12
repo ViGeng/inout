@@ -1,53 +1,65 @@
-
 import Foundation
 import CoreData
 
-class PhotoManager {
+final class PhotoManager {
     static let shared = PhotoManager()
-    private let fileManager = FileManager.default
-    private lazy var photosDirectory: URL = {
-        let url = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")
-        if !fileManager.fileExists(atPath: url.path) {
-            try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-        }
-        return url
-    }()
+    private let directory: URL
 
-    private init() {}
-
-    func savePhoto(image: PlatformImage, for item: Item, context: NSManagedObjectContext) -> Photo? {
-        guard let data = image.toJPEGData() else { return nil }
-        let filename = UUID().uuidString + ".jpg"
-        let fileURL = photosDirectory.appendingPathComponent(filename)
-
-        do {
-            try data.write(to: fileURL)
-            let photo = Photo(context: context)
-            photo.filename = filename
-            photo.creationDate = Date()
-            item.addToPhotos(photo)
-            return photo
-        } catch {
-            print("Error saving photo: \(error)")
-            return nil
-        }
+    init(directory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")) {
+        self.directory = directory
     }
 
     func getPhoto(for photo: Photo) -> PlatformImage? {
         guard let filename = photo.filename else { return nil }
-        let fileURL = photosDirectory.appendingPathComponent(filename)
-        #if os(iOS)
-        return PlatformImage(contentsOfFile: fileURL.path)
-        #else
-        return PlatformImage(contentsOfFile: fileURL.path)
-        #endif
+        return PlatformImage(contentsOfFile: directory.appendingPathComponent(filename).path)
     }
 
-    func deletePhoto(photo: Photo, context: NSManagedObjectContext) {
-        if let filename = photo.filename {
-            let fileURL = photosDirectory.appendingPathComponent(filename)
-            try? fileManager.removeItem(at: fileURL)
+    func save(_ item: Item, adding images: [Data], removing photos: [Photo] = [],
+              in context: NSManagedObjectContext) throws {
+        let removed = photos.compactMap(\.filename)
+        var created: [URL] = []
+        do {
+            if !images.isEmpty {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            }
+            for image in images {
+                guard let data = PlatformImage.fromData(image)?.toJPEGData() else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                let url = directory.appendingPathComponent(UUID().uuidString + ".jpg")
+                try data.write(to: url, options: .atomic)
+                created.append(url)
+                let photo = Photo(context: context)
+                photo.filename = url.lastPathComponent
+                photo.creationDate = Date()
+                item.addToPhotos(photo)
+            }
+            photos.forEach(context.delete)
+            try context.save()
+        } catch {
+            context.rollback()
+            for url in created { try? FileManager.default.removeItem(at: url) }
+            throw error
         }
-        context.delete(photo)
+        removeUnusedFiles(removed, in: context)
+    }
+
+    func delete(_ items: [Item], in context: NSManagedObjectContext) throws {
+        let filenames = items.flatMap { ($0.photos?.array as? [Photo] ?? []).compactMap(\.filename) }
+        items.forEach(context.delete)
+        try context.saveWithHaptics()
+        removeUnusedFiles(filenames, in: context)
+    }
+
+    private func removeUnusedFiles(_ filenames: [String], in context: NSManagedObjectContext) {
+        guard !filenames.isEmpty else { return }
+        let request: NSFetchRequest<Photo> = Photo.fetchRequest()
+        request.predicate = NSPredicate(format: "filename IN %@", filenames)
+        guard let remaining = try? context.fetch(request) else { return }
+        for name in Set(filenames).subtracting(remaining.compactMap(\.filename)) {
+            let url = directory.appendingPathComponent(name)
+            guard url.lastPathComponent == name, name.hasSuffix(".jpg") else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }

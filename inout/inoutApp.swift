@@ -9,16 +9,45 @@ import SwiftUI
 
 @main
 struct inoutApp: App {
-    let persistenceController = PersistenceController.shared
+    @StateObject private var persistenceController = PersistenceController.shared
 
-    init() {
-        SubscriptionManager.shared.generateTransactions()
+    @Environment(\.scenePhase) private var scenePhase
+
+    private func generateTransactions() {
+        guard persistenceController.loadError == nil else { return }
+        do {
+            try SubscriptionManager.generateTransactions(in: persistenceController.container.viewContext)
+        } catch {
+            persistenceController.container.viewContext.rollback()
+            print("Subscription generation failed: \(error)")
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+            if let error = persistenceController.loadError {
+                VStack(spacing: 16) {
+                    Image(systemName: "externaldrive.badge.exclamationmark")
+                        .font(.largeTitle)
+                    Text("Couldn’t open your data").font(.title2.bold())
+                    Text(error.localizedDescription).foregroundColor(.secondary)
+                    Text("Check available storage and file access, then try again. No database was reset.")
+                    if let backup = persistenceController.backupURL {
+                        ShareLink("Export pre-migration database", item: backup)
+                    }
+                    Button("Try Again", action: persistenceController.loadStore)
+                        .buttonStyle(.borderedProminent)
+                }
+                .multilineTextAlignment(.center)
+                .padding()
+            } else {
+                ContentView()
+                    .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                    .onAppear(perform: generateTransactions)
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { generateTransactions() }
         }
     }
 }

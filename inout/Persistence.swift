@@ -6,9 +6,23 @@
 //
 
 import CoreData
+import Combine
 
-struct PersistenceController {
-    static let shared = PersistenceController()
+final class PersistenceController: ObservableObject {
+    static let shared: PersistenceController = {
+        let process = ProcessInfo.processInfo
+        let uiTesting = process.arguments.contains("-inoutUITesting")
+        let testing = uiTesting || process.environment["XCTestConfigurationFilePath"] != nil
+        let controller = PersistenceController(inMemory: testing)
+        if uiTesting && controller.loadError == nil {
+            do {
+                try Category.seedDefaults(in: controller.container.viewContext)
+            } catch {
+                controller.loadError = error
+            }
+        }
+        return controller
+    }()
 
     @MainActor
     static let preview: PersistenceController = {
@@ -132,68 +146,63 @@ struct PersistenceController {
             fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
         }
         
-        // Check if default categories exist
-        let fetchRequest: NSFetchRequest<Category> = Category.fetchRequest()
-        let count = (try? viewContext.count(for: fetchRequest)) ?? 0
-        
-        if count == 0 {
-            // Create default categories
-            let defaultCategories = [
-                ("Salary", "Income"),
-                ("Freelance", "Income"),
-                ("Investment", "Income"),
-                ("Rent", "Outcome"),
-                ("Groceries", "Outcome"),
-                ("Transport", "Outcome"),
-                ("Utilities", "Outcome"),
-                ("Entertainment", "Outcome")
-            ]
-            
-            for (name, type) in defaultCategories {
-                let category = Category(context: viewContext)
-                category.name = name
-                category.type = type
-            }
-            
-            do {
-                try viewContext.save()
-            } catch {
-                let nsError = error as NSError
-                fatalError("Unresolved error \\(nsError), \\(nsError.userInfo)")
-            }
-        }
-        
         return result
     }()
 
-    let container: NSPersistentCloudKitContainer
+    // All test and preview stores must agree on one entity description per class.
+    private static let model = NSPersistentCloudKitContainer(name: "inout").managedObjectModel
+    private(set) var container = NSPersistentCloudKitContainer(name: "inout", managedObjectModel: PersistenceController.model)
+    @Published private(set) var loadError: Error?
+    private(set) var backupURL: URL?
+    private let inMemory: Bool
 
     init(inMemory: Bool = false) {
-        container = NSPersistentCloudKitContainer(name: "inout")
-        if inMemory {
-            container.persistentStoreDescriptions.first!.url = URL(fileURLWithPath: "/dev/null")
-        }
-        // Enable lightweight migrations to handle model changes such as new entities
-        if let desc = container.persistentStoreDescriptions.first {
-            desc.shouldMigrateStoreAutomatically = true
-            desc.shouldInferMappingModelAutomatically = true
-        }
-        container.loadPersistentStores(completionHandler: { (storeDescription, error) in
-            if let error = error as NSError? {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
+        self.inMemory = inMemory
+        loadStore()
+    }
 
-                /*
-                 Typical reasons for an error here include:
-                 * The parent directory does not exist, cannot be created, or disallows writing.
-                 * The persistent store is not accessible, due to permissions or data protection when the device is locked.
-                 * The device is out of space.
-                 * The store could not be migrated to the current model version.
-                 Check the error message to determine what the actual problem was.
-                 */
-                fatalError("Unresolved error \\(error), \\(error.userInfo)")
+    func loadStore() {
+        guard container.persistentStoreCoordinator.persistentStores.isEmpty else { return }
+        if loadError != nil {
+            container = NSPersistentCloudKitContainer(name: "inout", managedObjectModel: Self.model)
+        }
+        if inMemory {
+            let memory = NSPersistentStoreDescription()
+            memory.type = NSInMemoryStoreType
+            container.persistentStoreDescriptions = [memory]
+        }
+        guard let description = container.persistentStoreDescriptions.first else {
+            loadError = CocoaError(.fileWriteNoPermission)
+            return
+        }
+        description.shouldAddStoreAsynchronously = false
+        description.shouldMigrateStoreAutomatically = true
+        description.shouldInferMappingModelAutomatically = true
+        let coordinator = container.persistentStoreCoordinator
+        var isNewStore = false
+        if description.type == NSSQLiteStoreType, let url = description.url {
+            isNewStore = !FileManager.default.fileExists(atPath: url.path)
+            if !isNewStore && backupURL == nil {
+                do {
+                    backupURL = try StoreRecovery.backupIfNeeded(at: url, coordinator: coordinator)
+                } catch {
+                    loadError = error
+                    return
+                }
             }
-        })
-        container.viewContext.automaticallyMergesChangesFromParent = true
+        }
+
+        container.loadPersistentStores { [self] _, error in
+            loadError = error
+            guard error == nil else { return }
+            container.viewContext.automaticallyMergesChangesFromParent = true
+            guard isNewStore else { return }
+            do {
+                try Category.seedDefaults(in: container.viewContext)
+            } catch {
+                container.viewContext.rollback()
+                print("Could not create default categories: \(error)")
+            }
+        }
     }
 }

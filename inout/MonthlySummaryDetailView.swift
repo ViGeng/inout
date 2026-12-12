@@ -1,49 +1,52 @@
 import SwiftUI
-import CoreData
 
 struct MonthlySummaryDetailView: View {
-    @Environment(\.managedObjectContext) private var viewContext
-    let month: Date
-
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Item.timestamp, ascending: false)],
-        animation: .default)
-    private var items: FetchedResults<Item>
-
-    private var categoryExpenses: [String: NSDecimalNumber] {
-        let calendar = Calendar.current
-        let monthExpenses = items.filter { item in
-            guard let date = item.timestamp else { return false }
-            return calendar.isDate(date, inMonthOf: month) && item.type == "Outcome"
-        }
-
-        var expenses: [String: NSDecimalNumber] = [:]
-        for item in monthExpenses {
-            if let category = item.category {
-                let convertedAmount = CurrencyConverter.convertToLocalCurrency(item.amount ?? .zero, from: item.currency ?? "")
-                let currentAmount = expenses[category] ?? .zero
-                expenses[category] = currentAmount.adding(convertedAmount)
-            }
-        }
-        return expenses
-    }
-
-    private var sortedCategoryExpenses: [(key: String, value: NSDecimalNumber)] {
-        categoryExpenses.sorted { $0.value.compare($1.value) == .orderedDescending }
-    }
-
-    private var defaultExpenseCurrency: String {
-        return CurrencyConverter.localCurrencyCode
-    }
+    let summary: MonthlySummary
 
     var body: some View {
-        Form {
-            Section(header: Text("Category Outcomes for \(month, formatter: monthYearFormatter)").font(.headline)) {
-                ForEach(sortedCategoryExpenses, id: \.key) { category, amount in
-                    SummaryCard(title: category, amount: amount, color: .blue, currency: defaultExpenseCurrency)
+        let expenses = summary.categoryExpenses.sorted { $0.value.compare($1.value) == .orderedDescending }
+        let total = summary.positiveCategoryTotal
+        List {
+            Section {
+                if expenses.isEmpty {
+                    Text("No expenses this month").foregroundColor(.secondary)
+                }
+                ForEach(expenses, id: \.key) { category, amount in
+                    let share = total > 0 ? max(0, amount.doubleValue) / total : 0
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(category)
+                            Spacer()
+                            Text("\(decimalFormatter.string(from: amount) ?? "0") \(summary.currency)")
+                                .fontWeight(.semibold)
+                                .monospacedDigit()
+                        }
+                        if share > 0 {
+                            HStack {
+                                GeometryReader { proxy in
+                                    Capsule().fill(Color.secondary.opacity(0.15))
+                                        .overlay(alignment: .leading) {
+                                            Capsule().fill(Color.blue).frame(width: proxy.size.width * share)
+                                        }
+                                }
+                                .frame(height: 8)
+                                Text(share, format: .percent.precision(.fractionLength(1)))
+                                    .font(.caption).monospacedDigit()
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .padding(.vertical, 4)
+                }
+            } header: {
+                Text("Expenses · \(summary.currency)")
+            } footer: {
+                if expenses.contains(where: { $0.value.doubleValue < 0 }) {
+                    Text("Shares use positive category totals only. Credits are included in net expenses.")
                 }
             }
         }
-        .navigationTitle("Details")
+        .navigationTitle(summary.month.formatted(.dateTime.month(.wide).year()))
     }
 }

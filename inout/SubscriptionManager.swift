@@ -1,82 +1,89 @@
-//
-//  SubscriptionManager.swift
-//  inout
-//
-//  Created by wei on 2025/8/14.
-//
-
 import Foundation
 import CoreData
 
-class SubscriptionManager {
-    static let shared = SubscriptionManager()
-    private let persistenceController = PersistenceController.shared
+struct SubscriptionSchedule {
+    enum Unit: String, CaseIterable {
+        case day = "Day", week = "Week", month = "Month", year = "Year"
 
-    func generateTransactions() {
-        let context = persistenceController.container.viewContext
-        let fetchRequest: NSFetchRequest<Subscription> = Subscription.fetchRequest()
-
-        do {
-            let subscriptions = try context.fetch(fetchRequest)
-            for subscription in subscriptions {
-                generateTransactions(for: subscription, in: context)
+        init?(_ value: String?) {
+            switch value?.lowercased() {
+            case "day", "daily": self = .day
+            case "week", "weekly": self = .week
+            case "month", "monthly": self = .month
+            case "year", "yearly", "annually": self = .year
+            default: return nil
             }
-            try context.save()
-        } catch {
-            // Handle fetch error
-            print("Error fetching subscriptions: \(error)")
+        }
+
+        var component: Calendar.Component {
+            switch self {
+            case .day: return .day
+            case .week: return .weekOfYear
+            case .month: return .month
+            case .year: return .year
+            }
         }
     }
 
-    private func generateTransactions(for subscription: Subscription, in context: NSManagedObjectContext) {
-        guard let startDate = subscription.startDate,
-              let cycleUnit = subscription.cycleUnit,
-              let cycleCount = subscription.cycleCount as? Int,
-              let title = subscription.title,
-              let amount = subscription.amount,
-              let type = subscription.type,
-              let category = subscription.category
-        else { return }
+    private let start: Date
+    private let end: Date?
+    private let component: Calendar.Component
+    private let count: Int
+    private let calendar: Calendar
 
-        var nextDate = subscription.lastGeneratedDate ?? startDate
-        let now = Date()
-
-        while shouldGenerate(nextDate: nextDate, subscription: subscription, now: now) {
-            let newItem = Item(context: context)
-            newItem.timestamp = nextDate
-            newItem.title = title
-            newItem.amount = amount
-            newItem.currency = subscription.currency
-            newItem.type = type
-            newItem.category = category
-            newItem.notes = subscription.notes
-
-            subscription.lastGeneratedDate = nextDate
-            nextDate = calculateNextDate(from: nextDate, cycleUnit: cycleUnit, cycleCount: cycleCount) ?? now
-        }
+    init?(_ subscription: Subscription, calendar: Calendar = .current) {
+        guard let start = subscription.startDate, let unit = Unit(subscription.cycleUnit),
+              subscription.cycleCount > 0 else { return nil }
+        self.start = start
+        end = subscription.endDate
+        component = unit.component
+        count = Int(subscription.cycleCount)
+        self.calendar = calendar
     }
 
-    private func shouldGenerate(nextDate: Date, subscription: Subscription, now: Date) -> Bool {
-        if let endDate = subscription.endDate, nextDate > endDate {
-            return false
+    // Always count from the original start so a short February doesn't shift March.
+    func next(after previous: Date?) -> Date? {
+        var offset = 0
+        if let previous, previous >= start {
+            let elapsed = calendar.dateComponents([component], from: start, to: previous).value(for: component) ?? 0
+            offset = max(0, elapsed / count) * count
         }
-        return nextDate <= now
+        guard var date = calendar.date(byAdding: component, value: offset, to: start) else { return nil }
+        while let previous, date <= previous {
+            offset += count
+            guard let next = calendar.date(byAdding: component, value: offset, to: start),
+                  next > date else { return nil }
+            date = next
+        }
+        if let end, calendar.compare(date, to: end, toGranularity: .day) == .orderedDescending { return nil }
+        return date
+    }
+}
+
+enum SubscriptionManager {
+    static func generateTransactions(in context: NSManagedObjectContext, now: Date = Date()) throws {
+        let request: NSFetchRequest<Subscription> = Subscription.fetchRequest()
+        for subscription in try context.fetch(request) {
+            generateTransactions(for: subscription, now: now)
+        }
+        if context.hasChanges { try context.save() }
     }
 
-    private func calculateNextDate(from date: Date, cycleUnit: String, cycleCount: Int) -> Date? {
-        var dateComponent = DateComponents()
-        switch cycleUnit {
-        case "Day":
-            dateComponent.day = cycleCount
-        case "Week":
-            dateComponent.weekOfYear = cycleCount
-        case "Month":
-            dateComponent.month = cycleCount
-        case "Year":
-            dateComponent.year = cycleCount
-        default:
-            return nil
+    static func generateTransactions(for subscription: Subscription, now: Date = Date()) {
+        guard let context = subscription.managedObjectContext,
+              let schedule = SubscriptionSchedule(subscription),
+              let amount = subscription.amount, let type = subscription.type else { return }
+
+        while let date = schedule.next(after: subscription.lastGeneratedDate), date <= now {
+            let item = Item(context: context)
+            item.timestamp = date
+            item.title = subscription.title
+            item.amount = amount
+            item.currency = subscription.currency
+            item.type = type
+            item.category = subscription.category
+            item.notes = subscription.notes
+            subscription.lastGeneratedDate = date
         }
-        return Calendar.current.date(byAdding: dateComponent, to: date)
     }
 }

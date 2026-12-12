@@ -12,98 +12,76 @@ struct SubscriptionListView: View {
     private var subs: FetchedResults<Subscription>
 
     @State private var showingAdd = false
-
-    private var filtered: [Subscription] {
-        subs.filter { s in
-            guard !searchText.isEmpty else { return true }
-            return (s.title?.localizedCaseInsensitiveContains(searchText) ?? false) ||
-                   (s.notes?.localizedCaseInsensitiveContains(searchText) ?? false) ||
-                   (s.currency?.localizedCaseInsensitiveContains(searchText) ?? false) ||
-                   (s.amount?.stringValue.localizedCaseInsensitiveContains(searchText) ?? false) ||
-                   (s.cycleUnit?.localizedCaseInsensitiveContains(searchText) ?? false)
-        }
-    }
+    @State private var deleteFailed = false
 
     var body: some View {
-        NavigationView {
-            VStack {
-                SearchBar(text: $searchText)
-                    .padding(.top)
-                List {
-                    ForEach(filtered) { s in
-                        NavigationLink(destination: SubscriptionDetailView(subscription: s)) {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(s.title ?? "Untitled")
-                                        .font(.headline)
-                                    Text(summaryLine(for: s))
-                                        .font(.caption)
-                                        .foregroundColor(.gray)
-                                }
-                                Spacer()
-                                VStack(alignment: .trailing) {
-                                    Text("\(s.amount?.stringValue ?? "0") \(s.currency ?? "")")
-                                    if let end = s.endDate, let n = s.startDate, computeNextRenewalDate(startDate: n, cycleUnit: s.cycleUnit ?? "month", cycleCount: Int(s.cycleCount), endDate: s.endDate) == nil, Date() > end {
-                                        Text("Ended")
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                    } else if let next = nextRenewalDate(for: s) {
-                                        let isFinal = isFinalSubscriptionRenewal(nextDate: next, cycleUnit: s.cycleUnit ?? "month", cycleCount: Int(s.cycleCount), endDate: s.endDate)
-                                        Text(isFinal ? "Final: \(dateOnlyFormatter.string(from: next))" : "Next: \(dateOnlyFormatter.string(from: next))")
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                    }
-                                }
+        let query = RecordSearch(searchText)
+        let filtered = subs.filter {
+            query.matches($0.amount, fields: $0.title, $0.category.nonblank(or: "Uncategorized"), $0.notes, $0.currency, $0.cycleUnit, $0.type, $0.type == "Outcome" ? "Expense" : nil)
+        }
+        RecordBrowser(records: filtered, name: "Recurring Transaction", icon: "repeat",
+                      search: $searchText, add: { showingAdd = true }) { selection in
+            List(selection: selection) {
+                ForEach(filtered) { s in
+                    NavigationLink(value: s.objectID) {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(s.title.nonblank(or: s.category.nonblank(or: "Uncategorized")))
+                                    .font(.headline).lineLimit(2)
+                                Text(summaryLine(for: s)).lineLimit(1)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-                        }
-                        .contextMenu {
-                            Button(role: .destructive) { delete(s) } label: {
-                                Label("Delete", systemImage: "trash")
+                            Spacer()
+                            VStack(alignment: .trailing) {
+                                Text(displayAmount(s.amount, currency: s.currency, income: s.type == "Income"))
+                                    .monospacedDigit()
+                                    .fontWeight(.medium)
+                                    .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
+                                Text(renewalStatus(for: s))
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
                             }
                         }
                     }
-                    .onDelete(perform: delete)
+                    .contextMenu {
+                        Button(role: .destructive) { delete([s]) } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
                 }
+                .onDelete { offsets in delete(offsets.map { filtered[$0] }) }
             }
-            .navigationTitle("Subscriptions")
+            .navigationTitle("Recurring")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingAdd = true } label: {
-                        Label("Add", systemImage: "plus")
+                        Label("Add Recurring Transaction", systemImage: "plus")
                     }
+                    .accessibilityIdentifier("recurring.add")
+                    .help("Add Recurring Transaction")
                 }
             }
+            .alert("Could not delete this schedule. Please try again.", isPresented: $deleteFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .sheet(isPresented: $showingAdd) { AddSubscriptionView() }
+        } detail: { subscription in
+            SubscriptionDetailView(subscription: subscription)
         }
     }
 
     private func summaryLine(for s: Subscription) -> String {
-        let count = Int(s.cycleCount)
-        let unit = s.cycleUnit ?? "month"
-        let span = describeSubscriptionCycle(count: count, unit: unit)
-        let dateStr: String = {
-            if let d = s.startDate { return dateOnlyFormatter.string(from: d) }
-            return "N/A"
-        }()
-        return "\(span) • from \(dateStr)"
+        let frequency = describeSubscriptionCycle(count: Int(s.cycleCount), unit: s.cycleUnit ?? "Month")
+        let note = s.notes.nonblank(or: "")
+        let detail = s.title.nonblank(or: "").isEmpty ? note : s.category.nonblank(or: "")
+        return detail.isEmpty ? frequency.capitalized : "\(frequency.capitalized) · \(detail)"
     }
 
-    private func nextRenewalDate(for s: Subscription) -> Date? {
-        guard let start = s.startDate else { return nil }
-        return computeNextRenewalDate(startDate: start, cycleUnit: s.cycleUnit ?? "month", cycleCount: Int(s.cycleCount), endDate: s.endDate)
-    }
-
-    private func delete(_ indexSet: IndexSet) {
+    private func delete(_ subscriptions: [Subscription]) {
         withAnimation {
-            indexSet.map { filtered[$0] }.forEach(viewContext.delete)
-            do { try viewContext.saveWithHaptics() } catch { }
-        }
-    }
-
-    private func delete(_ s: Subscription) {
-        withAnimation {
-            viewContext.delete(s)
-            do { try viewContext.saveWithHaptics() } catch { }
+            subscriptions.forEach(viewContext.delete)
+            do { try viewContext.saveWithHaptics() } catch { deleteFailed = true }
         }
     }
 }

@@ -9,26 +9,22 @@ struct EditItemView: View {
     // State for the form fields
     @State private var title: String = ""
     @State private var amountString: String = ""
-    @State private var currency: String = Locale.current.currency?.identifier ?? "USD"
+    @State private var currency = CurrencyConverter.defaultCurrency
     @State private var type: String = ""
     @State private var category: String = ""
     @State private var notes: String = ""
     @State private var date: Date = Date()
     @State private var selectedPhotoData: [Data] = []
-    @State private var existingPhotos: [Photo] = []
+    @State private var existingPhotos: [(photo: Photo, data: Data)] = []
 
     // Alert state
     @State private var showingAlert = false
     @State private var alertMessage = ""
 
-    private var isInputValid: Bool {
-        !amountString.isEmpty && NSDecimalNumber(string: amountString) != .notANumber
-    }
-
     var body: some View {
-    NavigationView {
+        NavigationStack {
             ItemFormView(
-                title: $title,
+                existingTitle: item.title.nonblank(or: "").isEmpty ? nil : $title,
                 amount: $amountString,
                 currency: $currency,
                 type: $type,
@@ -37,7 +33,7 @@ struct EditItemView: View {
                 date: $date,
                 selectedPhotoData: $selectedPhotoData
             )
-            .navigationTitle("Edit Item")
+            .navigationTitle("Edit Transaction")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -46,8 +42,8 @@ struct EditItemView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if isInputValid {
-                            saveItem()
+                        if let value = AmountParser.parse(amountString) {
+                            saveItem(amount: value)
                         } else {
                             alertMessage = "Please ensure the amount is a valid number."
                             showingAlert = true
@@ -63,84 +59,49 @@ struct EditItemView: View {
                     dismissButton: .default(Text("OK"))
                 )
             }
-    }
-    #if os(macOS)
-    .frame(minWidth: 560, idealWidth: 720, minHeight: 640)
-    #endif
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 420)
+        #endif
     }
 
     private func populateStateFromItem() {
         title = item.title ?? ""
-        amountString = item.amount?.stringValue ?? ""
-    let local = Locale.current.currency?.identifier ?? "USD"
-    currency = ["USD", "EUR", "CNY", "TRY", "GBP"].contains(item.currency ?? "") ? (item.currency ?? local) : local
+        amountString = item.amount.map { displayAmount($0, currency: nil) } ?? ""
+        if let code = item.currency, !code.isEmpty { currency = code }
         type = item.type ?? "Outcome"
         category = item.category ?? ""
         notes = item.notes ?? ""
         date = item.timestamp ?? Date()
         
         if let photos = item.photos?.array as? [Photo] {
-            existingPhotos = photos
-            selectedPhotoData = existingPhotos.compactMap { photo in
-                PhotoManager.shared.getPhoto(for: photo)?.toJPEGData()
+            existingPhotos = photos.compactMap { photo in
+                guard let data = PhotoManager.shared.getPhoto(for: photo)?.toJPEGData() else { return nil }
+                return (photo, data)
             }
+            selectedPhotoData = existingPhotos.map(\.data)
         }
     }
 
-    private func saveItem() {
-        // Provide immediate feedback
-        HapticManager.shared.playSuccess()
-        presentationMode.wrappedValue.dismiss()
+    private func saveItem(amount: NSDecimalNumber) {
+        item.amount = amount
+        item.title = title.isEmpty ? nil : title
+        item.currency = currency
+        item.type = type
+        item.category = category
+        item.notes = notes.isEmpty ? nil : notes
+        item.timestamp = date
 
-        // Perform the save on the same context to avoid cross-coordinator issues
-        viewContext.perform {
-            let itemInContext = item
-
-            if amountString.isEmpty {
-                itemInContext.amount = nil
-            } else {
-                let potentialAmount = NSDecimalNumber(string: amountString)
-                if potentialAmount == .notANumber {
-                    // This case should be handled by the UI validation,
-                    // but as a safeguard, we return.
-                    return
-                }
-                itemInContext.amount = potentialAmount
-            }
-
-            itemInContext.title = title.isEmpty ? nil : title
-            itemInContext.currency = currency
-            itemInContext.type = type
-            itemInContext.category = category
-            itemInContext.notes = notes.isEmpty ? nil : notes
-            itemInContext.timestamp = date
-
-            let currentPhotoData = (itemInContext.photos?.array as? [Photo] ?? []).compactMap { PhotoManager.shared.getPhoto(for: $0)?.toJPEGData() }
-            let photosToDelete = (itemInContext.photos?.array as? [Photo] ?? []).filter { photo in
-                guard let data = PhotoManager.shared.getPhoto(for: photo)?.toJPEGData() else { return false }
-                return !selectedPhotoData.contains(data)
-            }
-
-            for photo in photosToDelete {
-                PhotoManager.shared.deletePhoto(photo: photo, context: viewContext)
-            }
-            
-            let newPhotoData = selectedPhotoData.filter { data in
-                !currentPhotoData.contains(data)
-            }
-
-            for data in newPhotoData {
-                if let image = PlatformImage.fromData(data) {
-                    _ = PhotoManager.shared.savePhoto(image: image, for: itemInContext, context: viewContext)
-                }
-            }
-
-            do {
-                try viewContext.save()
-            } catch {
-                let nsError = error as NSError
-                print("Unresolved error \(nsError), \(nsError.userInfo)")
-            }
+        let removed = existingPhotos.filter { !selectedPhotoData.contains($0.data) }.map(\.photo)
+        let originalData = Set(existingPhotos.map(\.data))
+        let added = selectedPhotoData.filter { !originalData.contains($0) }
+        do {
+            try PhotoManager.shared.save(item, adding: added, removing: removed, in: viewContext)
+            HapticManager.shared.playSuccess()
+            presentationMode.wrappedValue.dismiss()
+        } catch {
+            alertMessage = error.localizedDescription
+            showingAlert = true
         }
     }
 }

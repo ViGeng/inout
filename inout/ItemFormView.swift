@@ -9,7 +9,7 @@ struct IdentifiableData: Identifiable {
 }
 
 struct ItemFormView: View {
-    @Binding var title: String
+    var existingTitle: Binding<String>? = nil
     @Binding var amount: String
     @Binding var currency: String
     @Binding var type: String
@@ -18,11 +18,6 @@ struct ItemFormView: View {
     @Binding var date: Date
     @Binding var selectedPhotoData: [Data]
 
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Category.name, ascending: true)],
-        animation: .default) private var categories: FetchedResults<Category>
-
-    private let types = ["Income", "Outcome"]
     @State private var selectedPhotos: [PhotosPickerItem] = []
     
     // State for photo management
@@ -31,102 +26,10 @@ struct ItemFormView: View {
 
     var body: some View {
         Form {
-            Section(header: Text("Details")) {
-                #if os(macOS)
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
-                    GridRow {
-                        Text("Type").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        Picker("", selection: $type) {
-                            ForEach(types, id: \.self) { Text($0) }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                    }
-                    .onChange(of: type) { newType in
-                        let filtered = categories.filter { $0.type == newType }
-                        // Only set a default when category is empty; don't override imported/manual values
-                        if category.isEmpty {
-                            category = filtered.first?.name ?? ""
-                        }
-                    }
-
-                    GridRow {
-                        Text("Title").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        TextField("Title", text: $title)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(maxWidth: .infinity)
-                    }
-                    GridRow {
-                        Text("Amount").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        TextField("Amount", text: $amount)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(maxWidth: .infinity)
-                    }
-                    GridRow {
-                        Text("Currency").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        Picker("", selection: $currency) {
-                            ForEach(["USD", "EUR", "CNY", "TRY", "GBP"], id: \ .self) { Text($0).tag($0) }
-                        }
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity)
-                    }
-                    GridRow {
-                        Text("Category").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        Picker("", selection: $category) {
-                            ForEach(categories.filter { $0.type == type }) { cat in
-                                Text(cat.name ?? "").tag(cat.name ?? "")
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity)
-                    }
-                    GridRow(alignment: .top) {
-                        Text("Notes").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        TextField("Notes", text: $notes)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(maxWidth: .infinity)
-                    }
-                    GridRow {
-                        Text("Date").foregroundColor(.gray)
-                            .frame(width: 100, alignment: .trailing)
-                        DatePicker("", selection: $date)
-                            .labelsHidden()
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                #else
-                Picker("Type", selection: $type) {
-                    ForEach(types, id: \.self) { Text($0) }
-                }
-                .pickerStyle(SegmentedPickerStyle())
-                .onChange(of: type, perform: { newType in
-                    let filteredCategories = categories.filter { $0.type == newType }
-                    // Only auto-select when category is empty; don’t override an existing value
-                    if category.isEmpty {
-                        category = filteredCategories.first?.name ?? ""
-                    }
-                })
-
-                TextField("Title", text: $title)
-                TextField("Amount", text: $amount)
-                    .keyboardType(.decimalPad)
-                Picker("Currency", selection: $currency) {
-                    ForEach(["USD", "EUR", "CNY", "TRY", "GBP"], id: \ .self) { Text($0).tag($0) }
-                }
-                Picker("Category", selection: $category) {
-                    ForEach(categories.filter { $0.type == type }) { category in
-                        Text(category.name ?? "").tag(category.name ?? "")
-                    }
-                }
-                TextField("Notes", text: $notes)
+            Section {
+                EntryFields(existingTitle: existingTitle, amount: $amount, currency: $currency,
+                            type: $type, category: $category, notes: $notes)
                 DatePicker("Date", selection: $date)
-                #endif
             }
 
             Section(header: Text("Photos")) {
@@ -146,17 +49,11 @@ struct ItemFormView: View {
                     }
                 }
             }
-    }
-    #if os(macOS)
-    .formStyle(.grouped)
-    #endif
-        .onAppear {
-            let filteredCategories = categories.filter { $0.type == type }
-            // Only set default if empty; keep imported/custom category strings
-            if category.isEmpty {
-                category = filteredCategories.first?.name ?? ""
-            }
         }
+        .formStyle(.grouped)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .onChange(of: selectedPhotos) { newItems in
             for item in newItems {
                 item.loadTransferable(type: Data.self) { result in

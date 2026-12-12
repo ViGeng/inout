@@ -5,10 +5,9 @@ struct AddSubscriptionView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.presentationMode) var presentationMode
 
-    @State private var title: String = ""
     @State private var amount: String = ""
-    @State private var currency: String = Locale.current.currency?.identifier ?? "USD"
-    @State private var cycleUnit: String = "month"
+    @State private var currency = CurrencyConverter.defaultCurrency
+    @State private var cycleUnit: String = "Month"
     @State private var cycleCount: Int = 1
     @State private var startDate: Date = Date()
     @State private var endDate: Date? = nil
@@ -16,14 +15,11 @@ struct AddSubscriptionView: View {
     @State private var category: String = ""
     @State private var type: String = "Outcome"
 
-    private var isInputValid: Bool {
-        !amount.isEmpty && NSDecimalNumber(string: amount) != .notANumber
-    }
+    @State private var saveFailed = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             SubscriptionFormView(
-                title: $title,
                 amount: $amount,
                 currency: $currency,
                 cycleUnit: $cycleUnit,
@@ -34,38 +30,42 @@ struct AddSubscriptionView: View {
                 category: $category,
                 type: $type
             )
-            .navigationTitle("Add Subscription")
+            .navigationTitle("New Schedule")
+            .alert("Could not save this schedule. Please try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { presentationMode.wrappedValue.dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if isInputValid { save() } else { HapticManager.shared.playPeek() }
+                        if let value = AmountParser.parse(amount) { save(amount: value) }
                     }
+                    .disabled(AmountParser.parse(amount) == nil)
                 }
             }
         }
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 480)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 520)
         #endif
     }
 
-    private func save() {
-        HapticManager.shared.playSuccess()
-        presentationMode.wrappedValue.dismiss()
-        // Save using the same context as the UI to avoid cross-container issues in previews
-        viewContext.perform {
-            let s = Subscription(context: viewContext)
-            s.title = title
-            s.amount = NSDecimalNumber(string: amount)
-            s.currency = currency
-            s.cycleUnit = cycleUnit
-            s.cycleCount = Int16(cycleCount)
-            s.startDate = startDate
-            s.endDate = endDate
-            s.notes = notes
-            s.category = category
-            s.type = type
-            do { try viewContext.save() } catch { print("Save subscription error: \(error)") }
+    private func save(amount: NSDecimalNumber) {
+        let s = Subscription(context: viewContext)
+        s.amount = amount
+        s.currency = currency
+        s.cycleUnit = cycleUnit
+        s.cycleCount = Int16(cycleCount)
+        s.startDate = startDate
+        s.endDate = endDate
+        s.notes = notes.isEmpty ? nil : notes
+        s.category = category
+        s.type = type
+        SubscriptionManager.generateTransactions(for: s)
+        do {
+            try viewContext.saveWithHaptics()
+            presentationMode.wrappedValue.dismiss()
+        } catch {
+            saveFailed = true
         }
     }
 }

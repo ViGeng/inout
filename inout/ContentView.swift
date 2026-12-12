@@ -16,9 +16,12 @@ struct ContentView: View {
 
             SubscriptionListView()
                 .tabItem {
-                    Label("Subscriptions", systemImage: "repeat")
+                    Label("Recurring", systemImage: "repeat")
                 }
         }
+        #if os(macOS)
+        .frame(minWidth: 800, minHeight: 510)
+        #endif
     }
 }
 

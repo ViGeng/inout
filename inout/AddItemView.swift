@@ -5,9 +5,8 @@ struct AddItemView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.presentationMode) var presentationMode
 
-    @State private var title: String = ""
     @State private var amount: String = ""
-    @State private var currency: String = Locale.current.currency?.identifier ?? "USD"
+    @State private var currency = CurrencyConverter.defaultCurrency
     @State private var type: String = "Outcome"
     @State private var category: String = ""
     @State private var notes: String = ""
@@ -16,14 +15,9 @@ struct AddItemView: View {
     @State private var showingAlert = false
     @State private var alertMessage = ""
 
-    private var isInputValid: Bool {
-        !amount.isEmpty && NSDecimalNumber(string: amount) != .notANumber
-    }
-
     var body: some View {
-    NavigationView {
+        NavigationStack {
             ItemFormView(
-                title: $title,
                 amount: $amount,
                 currency: $currency,
                 type: $type,
@@ -32,7 +26,7 @@ struct AddItemView: View {
                 date: $date,
                 selectedPhotoData: $selectedPhotoData
             )
-            .navigationTitle("Add New Item")
+            .navigationTitle("Add Transaction")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -41,8 +35,8 @@ struct AddItemView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if isInputValid {
-                            saveItem()
+                        if let value = AmountParser.parse(amount) {
+                            saveItem(amount: value)
                         } else {
                             alertMessage = "Please ensure the amount is a valid number."
                             showingAlert = true
@@ -52,46 +46,34 @@ struct AddItemView: View {
             }
             .alert(isPresented: $showingAlert) {
                 Alert(
-                    title: Text("Invalid Input"),
+                    title: Text("Save Error"),
                     message: Text(alertMessage),
                     dismissButton: .default(Text("OK"))
                 )
             }
             .padding(.bottom, 4)
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 390)
+        #endif
     }
-    #if os(macOS)
-    .frame(minWidth: 560, idealWidth: 720, minHeight: 640)
-    #endif
-    }
 
-    private func saveItem() {
-        // Provide immediate feedback
-        HapticManager.shared.playSuccess()
-        presentationMode.wrappedValue.dismiss()
+    private func saveItem(amount: NSDecimalNumber) {
+        let newItem = Item(context: viewContext)
+        newItem.timestamp = date
+        newItem.amount = amount
+        newItem.currency = currency
+        newItem.type = type
+        newItem.category = category
+        newItem.notes = notes.isEmpty ? nil : notes
 
-        // Perform the save on the same context as the UI to avoid cross-coordinator issues
-        viewContext.perform {
-            let newItem = Item(context: viewContext)
-            newItem.timestamp = date
-            newItem.title = title
-            newItem.amount = NSDecimalNumber(string: amount)
-            newItem.currency = currency
-            newItem.type = type
-            newItem.category = category
-            newItem.notes = notes
-
-            for data in selectedPhotoData {
-                if let image = PlatformImage.fromData(data) {
-                    _ = PhotoManager.shared.savePhoto(image: image, for: newItem, context: viewContext)
-                }
-            }
-
-            do {
-                try viewContext.save()
-            } catch {
-                let nsError = error as NSError
-                print("Unresolved error \(nsError), \(nsError.userInfo)")
-            }
+        do {
+            try PhotoManager.shared.save(newItem, adding: selectedPhotoData, in: viewContext)
+            HapticManager.shared.playSuccess()
+            presentationMode.wrappedValue.dismiss()
+        } catch {
+            alertMessage = error.localizedDescription
+            showingAlert = true
         }
     }
 }

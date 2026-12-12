@@ -1,5 +1,6 @@
 import XCTest
-@testable import inout
+@testable import `inout`
+import class `inout`.Category
 import CoreData
 
 final class CSVManagerTests: XCTestCase {
@@ -88,7 +89,6 @@ final class CSVManagerTests: XCTestCase {
         
         // Check specific categories
         let categoryNames = categories.compactMap { $0.name }
-        let categoryTypes = categories.compactMap { $0.type }
         
         XCTAssertTrue(categoryNames.contains("Beverages"))
         XCTAssertTrue(categoryNames.contains("Salary"))
@@ -156,7 +156,6 @@ final class CSVManagerTests: XCTestCase {
         Coffee Shop,5.50,USD,Outcome,Beverages,Another coffee,2025-08-13T08:31:00Z
         """
         
-        // Use default criteria (amount + timestamp + title)
         let result = try CSVManager.importItemsFromCSV(csv, into: ctx)
         XCTAssertEqual(result.imported, 1)  // Only "Lunch" should be imported
         XCTAssertEqual(result.skipped, 0)
@@ -202,5 +201,79 @@ final class CSVManagerTests: XCTestCase {
         let result = try CSVManager.importItemsFromCSV(csv, into: ctx, duplicateCriteria: criteria)
         XCTAssertEqual(result.imported, 0)
         XCTAssertEqual(result.duplicates, 1) // Should be detected as duplicate based on amount + title
+    }
+
+    func testDuplicatesWithinFileRequireAllEnabledFields() throws {
+        let pc = PersistenceController(inMemory: true)
+        let ctx = pc.container.viewContext
+        let csv = """
+        Coffee,5.50,EUR,Outcome,Food,,2025-08-13T08:30:00Z
+        coffee,5.5,EUR,Outcome,Skipped,,2025-08-13T08:31:00Z
+        Coffee,5.50,EUR,Outcome,Food,,2025-08-13T08:31:01Z
+        Coffee,5.50,USD,Outcome,Food,,2025-08-13T08:30:00Z
+        Lunch,5.50,EUR,Outcome,Food,,2025-08-13T08:30:00Z
+        Coffee,5.50,EUR,Income,Food,,2025-08-13T08:30:00Z
+        """
+        let result = try CSVManager.importItemsFromCSV(csv, into: ctx)
+        XCTAssertEqual(result.imported, 5)
+        XCTAssertEqual(result.duplicates, 1)
+        let request: NSFetchRequest<Category> = Category.fetchRequest()
+        let categories = try ctx.fetch(request)
+        XCTAssertEqual(categories.count, 2)
+        XCTAssertTrue(categories.allSatisfy { $0.name == "Food" })
+        let repeated = try CSVManager.importItemsFromCSV(csv, into: ctx)
+        XCTAssertEqual(repeated.duplicates, 6)
+    }
+
+    func testSameDayAndDisabledChecks() throws {
+        let pc = PersistenceController(inMemory: true)
+        let ctx = pc.container.viewContext
+        let csv = "A,1,EUR,Income,,,2025-04-02\nB,2,USD,Outcome,,,2025-04-02\nC,1,EUR,Income,,,2025-04-03"
+        for enabled in [true, false] {
+            let criteria = CSVManager.DuplicateCriteria(
+                checkAmount: false, checkTimestamp: enabled, checkTitle: false,
+                checkType: false, checkCategory: false, checkCurrency: false, timeThreshold: 86400)
+            let result = try CSVManager.importItemsFromCSV(csv, into: ctx, duplicateCriteria: criteria)
+            XCTAssertEqual(result.imported, enabled ? 2 : 3)
+            XCTAssertEqual(result.duplicates, enabled ? 1 : 0)
+        }
+    }
+
+    func testMultilineCSVWithBOMAndWindowsLineEndings() throws {
+        let pc = PersistenceController(inMemory: true)
+        let ctx = pc.container.viewContext
+        let header = CSVManager.Columns.header.joined(separator: ",")
+        let csv = "\u{FEFF}\(header)\r\n\r\n\"Train, ticket\",\"12,34\",eur,Outcome,Travel,\"line 1\r\n\"\"line 2\"\"\nend\",2024-12-31T23:59:59.250Z\r\n"
+        let result = try CSVManager.importItemsFromCSV(csv, into: ctx)
+        XCTAssertEqual(result.imported, 1)
+        XCTAssertEqual(result.skipped, 0)
+        let request: NSFetchRequest<Item> = Item.fetchRequest()
+        let items = try ctx.fetch(request)
+        XCTAssertEqual(items.first?.notes, "line 1\r\n\"line 2\"\nend")
+        XCTAssertEqual(items.first?.amount, NSDecimalNumber(string: "12.34"))
+        XCTAssertEqual(items.first?.currency, "EUR")
+        XCTAssertEqual(CSVManager.exportItemsToCSV(items), "\(header)\n\"Train, ticket\",12.34,EUR,Outcome,Travel,\"line 1\r\n\"\"line 2\"\"\nend\",2024-12-31T23:59:59.250Z\n")
+    }
+
+    func testInvalidRowsDoNotCreateTransactionsOrCategories() throws {
+        let pc = PersistenceController(inMemory: true)
+        let ctx = pc.container.viewContext
+        let csv = """
+        A,12EUR,USD,Outcome,Invalid,,2025-01-30
+        B,,USD,Outcome,Invalid,,2025-01-30
+        C,1,USD,Outcome,Invalid,,2025-02-30T12:15:10.000Z
+        D,1,USD,Outcome,Invalid,,
+        E,1,USD,Outcome,Invalid,,2025-01-30,extra
+        F,1,USD,Unknown,Invalid,,2025-01-30
+        "G"x,1,USD,Outcome,Invalid,,2025-01-30
+        H,10,USD,Income,Salary,,2025-01-30
+        I,1,USD,Outcome,Invalid,"unfinished,2025-01-30
+        """
+        let result = try CSVManager.importItemsFromCSV(csv, into: ctx)
+        XCTAssertEqual(result.skipped, 8)
+        XCTAssertEqual(result.imported, 1)
+        let request: NSFetchRequest<Category> = Category.fetchRequest()
+        let categories = try ctx.fetch(request)
+        XCTAssertEqual(categories.compactMap { $0.name }, ["Salary"])
     }
 }

@@ -32,10 +32,10 @@ struct DuplicateSettingsView: View {
     }
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             Form {
                 Section(header: Text("Duplicate Detection Criteria")) {
-                    Text("Select at least 2 criteria to identify duplicate transactions")
+                    Text("All selected fields must match. Turn off all checks to import every row.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     
@@ -74,21 +74,19 @@ struct DuplicateSettingsView: View {
                 }
                 
                 Section(header: Text("How it works")) {
-                    Text("When importing CSV files, transactions will be considered duplicates if they match on at least 2 of the selected criteria above.")
+                    Text("By default, the amount, title, type and currency must match, and timestamps must be within one minute.")
                         .font(.caption)
                         .foregroundColor(.secondary)
-                    
-                    Text("Default: Amount + Date + Type. This helps avoid importing the same transaction multiple times from different exports.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Text("Example: A $50 \"Outcome\" transaction on 2025-08-14 will be considered a duplicate of another $50 \"Outcome\" on the same date, regardless of the time or title.")
+
+                    Text("Checks include existing transactions and earlier rows in this file. Fewer checks can skip distinct transactions.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
             }
             .navigationTitle("Import Settings")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -100,16 +98,9 @@ struct DuplicateSettingsView: View {
                         saveCriteria()
                         presentationMode.wrappedValue.dismiss()
                     }
-                    .disabled(selectedCriteriaCount < 1)
                 }
             }
         }
-    }
-    
-    private var selectedCriteriaCount: Int {
-        [checkAmount, checkTimestamp, checkTitle, checkType, checkCategory, checkCurrency]
-            .filter { $0 }
-            .count
     }
     
     private func saveCriteria() {

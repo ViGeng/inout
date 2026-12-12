@@ -19,38 +19,39 @@ struct ItemDetailView: View {
         Form {
             Section(header: Text("Transaction Details")) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-                    GridRow {
-                        Text("Title")
-                            .foregroundColor(.gray)
-                        Text(item.title ?? "N/A")
-                            .gridColumnAlignment(.leading)
-                    }
-                    GridRow {
-                        Text("Amount")
-                            .foregroundColor(.gray)
-                        Text("\(item.amount?.stringValue ?? "0") \(item.currency ?? "")")
-                            .foregroundColor(item.type == "Income" ? .green : .blue)
-                    }
-                    GridRow {
-                        Text("Type")
-                            .foregroundColor(.gray)
-                        Text(item.type ?? "N/A")
+                    if let title = item.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        GridRow {
+                            Text("Title")
+                                .foregroundStyle(.secondary)
+                            Text(title)
+                        }
                     }
                     GridRow {
                         Text("Category")
-                            .foregroundColor(.gray)
-                        Text(item.category ?? "N/A")
+                            .foregroundStyle(.secondary)
+                        Text(item.category.nonblank(or: "Uncategorized"))
+                    }
+                    GridRow {
+                        Text("Amount")
+                            .foregroundStyle(.secondary)
+                        Text(displayAmount(item.amount, currency: item.currency)).monospacedDigit()
+                            .fontWeight(.medium)
+                    }
+                    GridRow {
+                        Text("Type")
+                            .foregroundStyle(.secondary)
+                        Text(item.type == "Outcome" ? "Expense" : item.type ?? "N/A")
                     }
                     GridRow {
                         Text("Date")
-                            .foregroundColor(.gray)
+                            .foregroundStyle(.secondary)
                         Text(item.timestamp ?? Date(), formatter: itemFormatter)
                     }
                     
                     if let notes = item.notes, !notes.isEmpty {
                         GridRow(alignment: .top) {
                             Text("Notes")
-                                .foregroundColor(.gray)
+                                .foregroundStyle(.secondary)
                             Text(notes)
                                 .lineLimit(nil)
                                 .fixedSize(horizontal: false, vertical: true)

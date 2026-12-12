@@ -1,0 +1,23 @@
+import CoreData
+import XCTest
+@testable import `inout`
+
+final class CSVFileImportTests: XCTestCase {
+    @MainActor
+    func testBackgroundImportAndRepeat() async throws {
+        let pc = PersistenceController(inMemory: true)
+        let coordinator = pc.container.persistentStoreCoordinator
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let rows = (0..<2000).map { "Entry \($0),1.25,EUR,Outcome,Food,,2026-03-01" }
+        try rows.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        let first = try await CSVManager.importFile(url, coordinator: coordinator, criteria: .default)
+        let second = try await CSVManager.importFile(url, coordinator: coordinator, criteria: .default)
+        XCTAssertEqual(first.imported, rows.count)
+        XCTAssertEqual(second.duplicates, rows.count)
+        let request: NSFetchRequest<Item> = Item.fetchRequest()
+        let count = try pc.container.viewContext.count(for: request)
+        XCTAssertEqual(count, rows.count)
+    }
+}

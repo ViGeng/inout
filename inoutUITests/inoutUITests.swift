@@ -1,43 +1,140 @@
-//
-//  In_outUITests.swift
-//  In-outUITests
-//
-//  Created by Wei GENG on 23.06.25.
-//
-
 import XCTest
 
-final class inoutUITests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
-        continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
-    }
-
+extension XCUIApplication {
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    static func isolated() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-inoutUITesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        return app
+    }
+}
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+final class inoutUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    #if os(iOS)
+    @MainActor
+    private func tap(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(element)")
+        element.tap()
     }
 
     @MainActor
-    func testLaunchPerformance() throws {
-        if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
-            // This measures how long it takes to launch your application.
-            measure(metrics: [XCTApplicationLaunchMetric()]) {
-                XCUIApplication().launch()
-            }
+    private func saveAmount(_ app: XCUIApplication, amount: String) {
+        let value = app.textFields["entry.amount"]
+        tap(value)
+        value.typeText(amount)
+        tap(app.buttons["Save"])
+        XCTAssertTrue(value.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testTransactionUpdatesDashboardAndResetsBetweenLaunches() {
+        let app = XCUIApplication.isolated()
+        app.launch()
+        let empty = app.staticTexts["Add a transaction to see monthly trends."]
+        XCTAssertTrue(empty.waitForExistence(timeout: 8))
+        tap(app.tabBars.buttons["Transactions"])
+        XCTAssertTrue(app.staticTexts["No transactions yet"].waitForExistence(timeout: 5))
+        tap(app.buttons["transaction.add"])
+        tap(app.buttons["Save"])
+        tap(app.alerts["Save Error"].buttons["OK"])
+        XCTAssertFalse(app.textFields["entry.title"].exists)
+        tap(app.buttons["entry.category"])
+        tap(app.buttons["Groceries"])
+        let notes = app.descendants(matching: .any)["entry.notes"].firstMatch
+        tap(notes)
+        notes.typeText("Lunch")
+        saveAmount(app, amount: "12")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Lunch")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Groceries"), row.label)
+        XCTAssertTrue(row.label.contains("12 USD"), row.label)
+        tap(app.tabBars.buttons["Dashboard"])
+        XCTAssertTrue(app.staticTexts["Monthly cash flow"].waitForExistence(timeout: 5))
+        let month = app.buttons["dashboard.month"]
+        if !month.waitForExistence(timeout: 2) || !month.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(month.waitForExistence(timeout: 5))
+        XCTAssertTrue(month.label.contains("-12 USD"), month.label)
+        month.tap()
+        let category = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Groceries")).firstMatch
+        XCTAssertTrue(category.waitForExistence(timeout: 5))
+        XCTAssertTrue(category.label.contains("12 USD"), category.label)
+        XCTAssertTrue(category.label.contains("100.0%"), category.label)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(empty.waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    func testIncomeWithCurrencyAndNoNotes() {
+        let app = XCUIApplication.isolated()
+        app.launch()
+        tap(app.tabBars.buttons["Transactions"])
+        tap(app.buttons["transaction.add"])
+        tap(app.segmentedControls.buttons["Income"])
+        XCTAssertFalse(app.textFields["entry.title"].exists)
+        tap(app.buttons["entry.category"])
+        tap(app.buttons["Salary"])
+        tap(app.buttons["entry.currency"])
+        tap(app.buttons["€ EUR"])
+        saveAmount(app, amount: "25.50")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Salary")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("+25.50 EUR"), row.label)
+        XCTAssertFalse(row.label.contains("Untitled"))
+    }
+
+    @MainActor
+    func testRecurringExpensesAndIncomeGenerateOnce() {
+        let app = XCUIApplication.isolated()
+        app.launch()
+        tap(app.tabBars.buttons["Recurring"])
+        XCTAssertTrue(app.staticTexts["No recurring transactions yet"].waitForExistence(timeout: 5))
+        tap(app.buttons["recurring.add"])
+        XCTAssertFalse(app.textFields["entry.title"].exists)
+        tap(app.buttons["entry.category"])
+        tap(app.buttons["Entertainment"])
+        let notes = app.descendants(matching: .any)["entry.notes"].firstMatch
+        tap(notes)
+        notes.typeText("Streaming")
+        saveAmount(app, amount: "9")
+
+        tap(app.buttons["recurring.add"])
+        tap(app.segmentedControls.buttons["Income"])
+        tap(app.buttons["entry.category"])
+        tap(app.buttons["Salary"])
+        saveAmount(app, amount: "3500")
+        let salaries = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Salary"))
+        XCTAssertTrue(salaries.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(salaries.firstMatch.label.contains("Monthly"), salaries.firstMatch.label)
+
+        tap(app.tabBars.buttons["Transactions"])
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Streaming"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("Entertainment"), rows.firstMatch.label)
+        XCTAssertTrue(rows.firstMatch.label.contains("9 USD"), rows.firstMatch.label)
+        XCTAssertEqual(salaries.count, 1)
+        XCTAssertTrue(salaries.firstMatch.label.contains("+3500 USD"), salaries.firstMatch.label)
+
+        let search = app.searchFields.firstMatch
+        tap(search)
+        search.typeText("Dinner")
+        tap(app.buttons["Clear Search"])
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+    }
+    #endif
+
+    @MainActor
+    func testLaunchPerformance() {
+        measure(metrics: [XCTApplicationLaunchMetric()]) {
+            XCUIApplication.isolated().launch()
         }
     }
 }
