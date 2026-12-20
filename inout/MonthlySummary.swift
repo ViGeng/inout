@@ -18,10 +18,12 @@ struct MonthlySummary: Identifiable {
                       history: ExchangeRateHistory = ExchangeRateHistory()) -> [MonthlySummary] {
         let calendar = Calendar.current
         var summaries: [ID: MonthlySummary] = [:]
-        for item in items {
+        for item in items where !item.isReimbursable {
             guard let date = item.timestamp,
                   let month = calendar.dateInterval(of: .month, for: date)?.start else { continue }
-            let value = CurrencyConverter.summaryAmount(item.amount ?? .zero, from: item.currency, to: target, on: date, history: history)
+            let value = CurrencyConverter.summaryAmount(
+                item.remainingAmount, from: item.currency, to: target, on: date, history: history
+            )
             let id = ID(month: month, currency: value.currency)
             summaries[id, default: MonthlySummary(id: id)].add(value.amount, type: item.type, category: item.category)
         }
@@ -47,6 +49,7 @@ struct MonthlySummary: Identifiable {
         if type == "Income" {
             income = income.adding(amount)
         } else {
+            guard amount != .zero else { return }
             expenses = expenses.adding(amount)
             let name = category?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let key = name.isEmpty ? "Uncategorized" : name

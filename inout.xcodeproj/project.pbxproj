@@ -32,6 +32,10 @@
 		ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyPhotos.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacySubscriptions.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyTransactions.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000009 /* LegacyAssets.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyAssets.xcdatamodel; sourceTree = "<group>"; };
+		ABBB0001000000000000000A /* LegacyLedger.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyLedger.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000008 /* LegacyRepayments.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyRepayments.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000007 /* LegacyRecurringIncome.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyRecurringIncome.xcdatamodel; sourceTree = "<group>"; };
 		B66860072E0957520004740D /* inout.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = inout.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B668601D2E0957530004740D /* inoutTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = inoutTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B66860272E0957530004740D /* inoutUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = inoutUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -398,7 +402,7 @@
 		B66860322E0957530004740D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Inout;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = inout/inout.entitlements;
@@ -443,7 +447,7 @@
 		B66860332E0957530004740D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Inout;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = inout/inout.entitlements;
@@ -621,6 +625,10 @@
 			isa = XCVersionGroup;
 			children = (
 				ABBB00010000000000000003 /* In_out.xcdatamodel */,
+				ABBB00010000000000000009 /* LegacyAssets.xcdatamodel */,
+				ABBB0001000000000000000A /* LegacyLedger.xcdatamodel */,
+				ABBB00010000000000000008 /* LegacyRepayments.xcdatamodel */,
+				ABBB00010000000000000007 /* LegacyRecurringIncome.xcdatamodel */,
 				ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */,
 				ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */,
 				ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */,

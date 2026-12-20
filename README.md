@@ -1,23 +1,65 @@
 # In-out
 
-Track one-time and recurring income and expenses on iPhone and Mac.
+Track transactions and holdings on iPhone and Mac.
+
+## Install or update on Mac
+
+With the full version of Xcode installed, double-click [Install.command](Install.command) in Finder or run `./Install.command` in the project root. Xcode builds a Release version for this Mac using local ad hoc signing. The build includes uncommitted changes. The script does not pull from Git.
+
+The script checks the top level of `~/Applications` and `/Applications` for the bundle identifier `com.vigeng.inout`. It updates a single existing copy in place or installs a new copy at `~/Applications/inout.app`. If it finds multiple copies or an unsafe destination, it stops without replacing anything.
+
+The script verifies the build before asking running copies of inout to quit, including debug builds launched from Xcode. It then swaps in the new app and opens it. The installer leaves the database, preferences and photos in place.
+
+To try the build in a separate folder without quitting or launching inout, run `./Install.command --install-only "$HOME/Desktop/Inout Test"`.
+
+## Homebrew
+
+Once a release has been added to [ViGeng's Homebrew tap](https://github.com/ViGeng/homebrew-tap), users can install it with `brew install --cask vigeng/tap/inout`. The app supports Apple Silicon and Intel Macs running macOS 13.5 or later. It uses ad hoc signing and has no Apple notarization. The cask leaves macOS quarantine checks in place.
 
 ## Features
 
 - Choose a category, enter an amount and select the currency on the same row. Notes are optional. Older records keep their titles.
-- **Transactions** records one-time income and expenses with a date and optional photos.
+- **Transactions** records income, expenses and reimbursable payments with a date and optional photos.
 - **Recurring** uses the same fields for repeating income and expenses such as paychecks, rent and subscriptions. Choose a frequency, start date and optional end date.
 - Browse records side by side with their details on Mac. On iPhone, tap a row to see its details.
 - Search both lists by category, amount, type, currency, notes or an existing title. Both `12,50` and `12.50` match the same amount.
 - Delete a row with a swipe on iPhone or its context menu on Mac.
-- Dashboard with monthly income, expenses and balance. The chart spans six calendar months ending at the latest transaction in the selected summary currency.
+- Dashboard shows monthly income, expenses and balance. The chart spans six calendar months ending at the latest transaction in the selected summary currency.
+- On Mac, Dashboard uses the same split layout as Transactions and Recurring. Select a month in the sidebar to see its category breakdown below the chart. The latest matching month appears by default, and the chart uses the selected row’s currency.
 - Monthly category breakdowns show spending shares using positive category totals. Credits remain in net expenses.
 - Open **Dashboard → Exchange Rates** to set a manual exchange rate into your local currency. Each transaction uses the latest rate effective on its date. The app falls back to fixed estimates in `CurrencyConverter.swift`, then shows currencies with no rate separately. Rates are device-local preferences and are excluded from CSV and database snapshots.
-- Summary numbers displayed as integers.
+- Monthly summaries display whole numbers. Outstanding balances keep their original precision.
 - CSV import/export for transactions (photos ignored). Export uses ISO 8601 timestamps. Import supports UTF-8 BOM, quoted multi-line fields and date-only values (YYYY-MM-DD).
   - Use the column order `title,amount,currency,type,category,notes,timestamp`. The header is optional. Quote amounts with a decimal comma, e.g. `"12,34"`. Omit thousands separators.
   - Rows with invalid amounts, timestamps, types or column counts are skipped. The CSV type for an expense is `Outcome`. Blank types default to `Outcome`.
+  - Refundable deposits and advances use the type `Reimbursable`. When any transaction has money returned, the export adds a final `repayments` column. Each entry pairs a date with an amount in the original currency, as in `2026-02-01=30|2026-02-10=70`. The importer accepts both formats and skips a whole row if its repayment history is invalid.
   - Import Settings controls duplicate detection across saved transactions and earlier rows. By default, amount, title, type and currency must match within one minute. Turn all checks off to retain repeated rows.
+
+## Assets
+
+Open **Assets** and add an account for a bank, brokerage or exchange. Select the account and choose **Add Holding**. Enter the holding's name, category and currency. Record its total value on the selected date. The app does not fetch prices.
+
+Select a holding to update its value. Selecting a history entry lets you correct that day's value. Record zero when you close a position and want to keep its history. Deleting a holding removes its values from the portfolio.
+
+The account and portfolio views carry each holding's last value forward and show a separate chart and category breakdown for each currency. Changes include deposits and withdrawals. Asset values stay separate from income, expenses and transaction CSV files.
+
+## Refunds and reimbursements
+
+For a rental deposit or a ticket that your employer will repay, choose **Reimbursable** when adding or editing a transaction. Open the transaction and choose **Record Repayment** as money comes back. **Outstanding** in Transactions filters the open payments, and Dashboard shows the remaining totals by currency. Neither the advance nor its repayment counts toward personal income or spending.
+
+For a purchase you return, open the original expense and choose **Record Refund**. A partial refund leaves the net expense in the original month and category, using the exchange rate on the purchase date. A full refund brings the expense to zero. The transaction and its photos remain available.
+
+Both actions are also available from the transaction’s context menu. The form fills in the remaining amount. You can enter a smaller amount and select the return date. The app closes the balance when it reaches zero. To correct a mistake, remove the individual entry from the transaction history. Deleting the original transaction removes it and its repayment history from the current view. Earlier versions remain in the local ledger.
+
+You can search Transactions by the original amount, the remaining balance or the status shown on the row.
+
+## Local ledger and migration
+
+The app saves one immutable, versioned event for each database save. The event and the current records commit together. Edits and deletions leave earlier values in the local database, including notes. CSV imports record a batch in one event. The ledger records photo references and order. The image files remain separate, and deleting a photo can remove the file.
+
+The first launch after upgrading records the existing rows in one opening event. It cannot recover changes made before the upgrade. Exchange rates remain device preferences.
+
+Views read current Core Data records. For maintenance, a developer can call `LedgerContext.rebuildProjections()` on an idle context before displaying views. It replays the ledger without creating new events and rolls back if restoration fails. A newer event format blocks writes until the app supports it.
 
 ## Demo Video
 
@@ -28,7 +70,7 @@ Track one-time and recurring income and expenses on iPhone and Mac.
 - [ ] **iCloud Sync:** Integrate iCloud synchronization for seamless data access across devices. (Unfortunately, I cannot afford the Apple Developer Program at the moment, so this feature is not implemented yet.)
 - [x] **Recurring Transactions:** Generate due transactions on save, launch and return to the foreground. The end date is inclusive.
 - [x] **Export/Import:** Implement features to export and import transaction data. The import/export file should be in csv format and ignore all photos (currently).
-- [ ] **Improve App Icon:** Enhance the app icon for better visual appeal.
+- [x] The app icon adapts to light, dark and tinted appearances on supported systems. Xcode builds it from [two vector layers](inout/Inout.icon) and supplies fallback icons for older systems.
 - [ ] **AI Integration:** Import transactions from photos/files(pdf for example) using AI to recognize text and amounts.
 
 ## License
@@ -52,14 +94,22 @@ This work is licensed under a [Creative Commons Attribution-NonCommercial-ShareA
 
 ## Database upgrades
 
-The app includes the transaction, photo and subscription schemas from earlier releases. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
+The app can upgrade databases from earlier releases and from the separate Assets and ledger builds. After upgrading, use this build or a newer compatible version to open the database. Older builds cannot read the combined schema. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
 
 ## Tests
 
-GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The iPhone UI tests in Xcode use an in-memory database and check entry, search, recurring income and expenses, and the dashboard.
+GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The iPhone UI tests use an in-memory database. They also verify that a newly added holding appears in the portfolio.
 
 Run the macOS suite locally with a full Xcode installation.
 
 ```sh
 xcodebuild test -project inout.xcodeproj -scheme inout -destination 'platform=macOS' -only-testing:inoutTests
 ```
+
+## Publishing a Homebrew release
+
+The Apple tests workflow also builds a universal app on macOS, packages it and checks installation and removal in a temporary tap on the runner. Pull requests, branch pushes and manual runs do not publish anything.
+
+1. When a release is authorized, push a new tag in the form `vX.Y.Z` to `ViGeng/inout`. After the tests and cask checks pass, the workflow publishes the ZIP and its SHA-256 checksum as a GitHub release. It never writes to the tap.
+2. After publication, run `python3 .github/scripts/update-homebrew.py vX.Y.Z` from the same tagged checkout. The maintainer needs GitHub CLI access to update `ViGeng/homebrew-tap`. The script verifies the tag, published archive and checksum before creating or updating `Casks/inout.rb` on the tap's main branch.
+3. Review the cask if the script reports concurrent changes or a version conflict. Repeating the command for the same verified release leaves the cask unchanged.

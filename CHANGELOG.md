@@ -1,0 +1,49 @@
+# Changelog
+
+## 2026-12-20 23:15 CET | One-click installation on macOS
+
+The goal was to build and open the current working copy in one step, whether or not inout was already installed.
+
+`Install.command` now verifies a local Release build before replacing an existing app or installing it in the user's Applications folder. The README describes both the Finder workflow and the optional installation without launch.
+
+Temporary installations confirmed that the script updates renamed copies and preserves the previous app when a build fails. A separate test app verified that the installer can quit and relaunch an app without interrupting the active inout session.
+
+## 2026-12-20 23:16 CET | Dashboard layout on macOS
+
+The goal was to keep the tabs and search field in place when switching to Dashboard. All three Mac tabs now share a sidebar layout. Dashboard opens with the latest matching month and shows the selected month's spending by category below the six-month chart.
+
+All 28 macOS tests passed, including a new regression test for the tab and search field positions. The controls stayed aligned at window widths of 800 and 900 points. The iOS app compiled with its existing navigation.
+
+## 2026-12-20 23:38 CET | Refunds and reimbursements for issue #1
+
+The plan was to track money owed on deposits and advances without counting it as spending. Purchases now share the same dated payment history, including partial returns and corrections. Refunds reduce the original month's expenses using the original exchange rate. Transactions filters outstanding reimbursements, Dashboard totals them by currency, and CSV transfers preserve the history.
+
+All 35 macOS XCTest cases and the four database migration cases passed. A separate Mac window check verified the outstanding filter and saved the prefilled balance on a partial refund. The iOS app compiled. The new Mac development build started and created a migration snapshot.
+
+## 2026-12-20 23:50 CET | Local sample data verification
+
+The goal was to verify partial and full returns after restarting the app. Seven sample transactions and six linked repayments survived the restart. The sample ledger data stays outside the repository.
+
+## 2026-12-20 23:56 CET | Adaptive app icon for issue #4
+
+The goal was to make income and expenses recognizable at small sizes. The icon now pairs a green incoming arrow with a blue outgoing arrow. Xcode compiled both platform catalogs with light, dark and tinted renditions. The fallback Mac icon was checked at 16 pixels.
+
+## 2026-12-20 23:57 CET | Asset tracking for issue #2
+
+The plan was to track holdings across accounts without mixing currencies. Assets now shows dated values and category shares for each account and the whole portfolio. All 38 Mac tests and four migration cases passed on the feature branch. An iPhone simulator test in the combined app exposed a missing sheet. After the fix, the test created a bank account and a holding and verified 125.50 USD in the portfolio.
+
+## 2026-12-20 23:57 CET | Append-only ledger for issue #3
+
+The plan was to preserve edits and rebuild current records without reading the whole history for each query. The UI and background importer now save versioned events alongside their current records. All 39 Mac tests and five SQLite migration cases passed on this branch. The tests cover failed saves, incompatible versions and replay after a 2,000-row import.
+
+## 2026-12-20 23:58 CET | Homebrew CI for issue #5
+
+The plan was to follow the existing ViGeng tap workflow. Tagged builds now publish verified Mac archives, and a separate maintainer command updates the cask after checking the published assets. A local universal app passed packaging, signature and checksum checks. Mock requests covered first publication, reruns and conflicts. The hosted jobs have not run, and the remote tap remains unchanged.
+
+## 2026-12-21 00:03 CET | Combined build and cross-branch migrations
+
+The plan was to let a database from either feature branch open in the combined app. The integration build includes both earlier schemas. Event creation now uses the current context's model so that an upgrade can load two models with the same event class.
+
+The Mac suite passed 43 tests, and the iPhone simulator passed 42. Each platform also passed seven SQLite migration cases. The iPhone UI test added an account and a holding and verified the portfolio total. Swift lint passed on the new source files and tests.
+
+The combined Release build passed local packaging and signature checks for both Mac architectures. A simulated tap update produced the same cask as the packaging script, skipped a duplicate and rejected a corrupted archive. GitHub Actions and the live tap were not changed remotely.

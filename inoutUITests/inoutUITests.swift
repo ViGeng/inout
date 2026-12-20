@@ -72,6 +72,32 @@ final class inoutUITests: XCTestCase {
     }
 
     @MainActor
+    func testAssetAccountAndHoldingAppearInPortfolio() {
+        let app = XCUIApplication.isolated()
+        app.launch()
+        tap(app.tabBars.buttons["Assets"])
+        tap(app.buttons["assets.addAccount"])
+        let accountName = app.textFields["assets.accountName"]
+        tap(accountName)
+        accountName.typeText("Test bank")
+        tap(app.buttons["Save"])
+        tap(app.buttons["Test bank"])
+        tap(app.buttons["assets.addHolding"])
+        let name = app.textFields["assets.holdingName"]
+        tap(name)
+        name.typeText("Savings")
+        let amount = app.textFields["assets.amount"]
+        tap(amount)
+        amount.typeText("125.50")
+        tap(app.buttons["Save"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Savings")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("125.50 USD"), row.label)
+        tap(app.navigationBars.buttons.firstMatch)
+        XCTAssertTrue(app.staticTexts["125.50 USD"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testIncomeWithCurrencyAndNoNotes() {
         let app = XCUIApplication.isolated()
         app.launch()

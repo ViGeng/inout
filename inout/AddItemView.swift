@@ -59,15 +59,16 @@ struct AddItemView: View {
     }
 
     private func saveItem(amount: NSDecimalNumber) {
-        let newItem = Item(context: viewContext)
-        newItem.timestamp = date
-        newItem.amount = amount
-        newItem.currency = currency
-        newItem.type = type
-        newItem.category = category
-        newItem.notes = notes.isEmpty ? nil : notes
-
         do {
+            try Item.validatePayment(type: type, amount: amount, currency: currency, date: date)
+            let newItem = Item(context: viewContext)
+            newItem.timestamp = date
+            newItem.amount = amount
+            newItem.currency = currency
+            newItem.type = type
+            newItem.category = category
+            newItem.notes = notes.isEmpty ? nil : notes
+
             try PhotoManager.shared.save(newItem, adding: selectedPhotoData, in: viewContext)
             HapticManager.shared.playSuccess()
             presentationMode.wrappedValue.dismiss()

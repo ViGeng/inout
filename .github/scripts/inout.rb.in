@@ -1,0 +1,13 @@
+cask "inout" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/ViGeng/inout/releases/download/v#{version}/inout-#{version}-macos-universal.zip"
+  name "In-out"
+  desc "Personal income, expense and asset tracker"
+  homepage "https://github.com/ViGeng/inout"
+
+  depends_on macos: :ventura
+
+  app "inout.app"
+end
