@@ -60,6 +60,10 @@ struct ItemDetailView: View {
                 }
             }
 
+            if item.supportsRepayments {
+                RepaymentSection(item: item)
+            }
+
             if !photoArray.isEmpty {
                 Section(header: Text("Photos")) {
                     ScrollView(.horizontal, showsIndicators: false) {

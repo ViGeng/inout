@@ -1,0 +1,25 @@
+# Changelog
+
+## 2026-12-20 23:15 CET | One-click installation on macOS
+
+The goal was to build and open the current working copy in one step, whether or not inout was already installed.
+
+`Install.command` now verifies a local Release build before replacing an existing app or installing it in the user's Applications folder. The README describes both the Finder workflow and the optional installation without launch.
+
+Temporary installations confirmed that the script updates renamed copies and preserves the previous app when a build fails. A separate test app verified that the installer can quit and relaunch an app without interrupting the active inout session.
+
+## 2026-12-20 23:16 CET | Dashboard layout on macOS
+
+The goal was to keep the tabs and search field in place when switching to Dashboard. All three Mac tabs now share a sidebar layout. Dashboard opens with the latest matching month and shows the selected month's spending by category below the six-month chart.
+
+All 28 macOS tests passed, including a new regression test for the tab and search field positions. The controls stayed aligned at window widths of 800 and 900 points. The iOS app compiled with its existing navigation.
+
+## 2026-12-20 23:38 CET | Refunds and reimbursements for issue #1
+
+The plan was to track money owed on deposits and advances without counting it as spending. Purchases now share the same dated payment history, including partial returns and corrections. Refunds reduce the original month's expenses using the original exchange rate. Transactions filters outstanding reimbursements, Dashboard totals them by currency, and CSV transfers preserve the history.
+
+All 35 macOS XCTest cases and the four database migration cases passed. A separate Mac window check verified the outstanding filter and saved the prefilled balance on a partial refund. The iOS app compiled. The new Mac development build started and created a migration snapshot.
+
+## 2026-12-20 23:50 CET | Local sample data verification
+
+The goal was to verify partial and full returns after restarting the app. Seven sample transactions and six linked repayments survived the restart. The sample ledger data stays outside the repository.

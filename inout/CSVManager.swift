@@ -6,6 +6,7 @@ import CoreData
 struct CSVManager {
     struct Columns {
         static let header = ["title", "amount", "currency", "type", "category", "notes", "timestamp"]
+        static let withRepayments = header + ["repayments"]
     }
     
     // Helper struct for category-type pairs
@@ -17,7 +18,8 @@ struct CSVManager {
     // Export an array of Item to CSV string (photos are ignored)
     static func exportItemsToCSV(_ items: [Item]) -> String {
         var lines: [String] = []
-        lines.append(Columns.header.joined(separator: ","))
+        let includeRepayments = items.contains { ($0.repayments?.count ?? 0) > 0 }
+        lines.append((includeRepayments ? Columns.withRepayments : Columns.header).joined(separator: ","))
 
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -32,8 +34,15 @@ struct CSVManager {
             let ts = item.timestamp ?? Date()
             let timestamp = csvEscape(iso.string(from: ts))
 
-            let row = [title, amount, currency, type, category, notes, timestamp].joined(separator: ",")
-            lines.append(row)
+            var row = [title, amount, currency, type, category, notes, timestamp]
+            if includeRepayments {
+                let payments = item.repaymentHistory.compactMap { payment -> String? in
+                    guard let date = payment.timestamp, let value = payment.amount else { return nil }
+                    return "\(iso.string(from: date))=\(value.stringValue)"
+                }
+                row.append(csvEscape(payments.joined(separator: "|")))
+            }
+            lines.append(row.joined(separator: ","))
         }
 
         return lines.joined(separator: "\n") + "\n"
@@ -47,7 +56,7 @@ struct CSVManager {
         let checkTimestamp: Bool  
         /// Check if the transaction title matches (case-insensitive)
         let checkTitle: Bool
-        /// Check if the transaction type (Income/Outcome) matches
+        /// Check whether the transaction types match.
         let checkType: Bool
         /// Check if the transaction category matches (case-insensitive)
         let checkCategory: Bool
@@ -127,7 +136,7 @@ struct CSVManager {
             let header = firstRow && matchesHeader(fields)
             firstRow = false
             if header { return }
-            guard fields.count == Columns.header.count,
+            guard fields.count == Columns.header.count || fields.count == Columns.withRepayments.count,
                   let amount = AmountParser.parse(fields[1]),
                   let dateText = emptyToNil(fields[6]),
                   let timestamp = parseDate(dateText) else {
@@ -143,6 +152,7 @@ struct CSVManager {
             switch emptyToNil(fields[3])?.lowercased() {
             case "income", "in": finalType = "Income"
             case "outcome", "out", "expense", nil: finalType = "Outcome"
+            case "reimbursable": finalType = Item.reimbursableType
             default:
                 skipped += 1
                 return
@@ -164,10 +174,26 @@ struct CSVManager {
             newItem.notes = notes
             newItem.timestamp = timestamp
 
+            do {
+                try Item.validatePayment(type: finalType, amount: amount, currency: finalCurrency, date: timestamp)
+                if fields.count == Columns.withRepayments.count, let history = emptyToNil(fields[7]) {
+                    for entry in history.split(separator: "|", omittingEmptySubsequences: false) {
+                        let pair = entry.components(separatedBy: "=")
+                        guard pair.count == 2, let date = parseDate(pair[0]), let value = AmountParser.parse(pair[1])
+                        else { throw CocoaError(.fileReadCorruptFile) }
+                        try newItem.addRepayment(amount: value, date: date)
+                    }
+                }
+            } catch {
+                context.delete(newItem)
+                skipped += 1
+                return
+            }
+
             index.record(title: title, amount: amount, timestamp: timestamp,
                          currency: finalCurrency, type: finalType, category: category)
             if let category {
-                categoryTypePairs.insert(CategoryTypePair(name: category, type: finalType))
+                categoryTypePairs.insert(CategoryTypePair(name: category, type: Item.categoryType(for: finalType)))
             }
             imported += 1
         }
@@ -257,7 +283,7 @@ struct CSVManager {
 
     private static func matchesHeader(_ header: [String]) -> Bool {
         let lower = header.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        return lower == Columns.header
+        return lower == Columns.header || lower == Columns.withRepayments
     }
 
     private static func emptyToNil(_ s: String) -> String? {

@@ -68,7 +68,7 @@ struct DuplicateSettingsView: View {
                         .padding(.leading)
                     }
                     
-                    Toggle("Type (Income/Outcome)", isOn: $checkType)
+                    Toggle("Transaction type", isOn: $checkType)
                     Toggle("Category", isOn: $checkCategory)
                     Toggle("Currency", isOn: $checkCurrency)
                 }

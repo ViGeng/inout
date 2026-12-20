@@ -6,10 +6,10 @@ struct TransactionListView: View {
     @Environment(\.managedObjectContext) private var viewContext
 
     @State private var searchText = ""
+    @State private var outstandingOnly = false
+    @State private var receivingPayment: Item?
 
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Item.timestamp, ascending: false)],
-        animation: .default)
+    @FetchRequest(fetchRequest: Item.transactionRequest, animation: .default)
     private var items: FetchedResults<Item>
     @State private var showingAddItemView = false
     @State private var importing = false
@@ -24,12 +24,21 @@ struct TransactionListView: View {
 
     var body: some View {
         let query = RecordSearch(searchText)
-        let filtered = items.filter {
-            query.matches($0.amount, fields: $0.title, $0.category.nonblank(or: "Uncategorized"), $0.notes, $0.currency, $0.type, $0.type == "Outcome" ? "Expense" : nil)
+        let filtered = items.filter { item in
+            if outstandingOnly && !item.isOutstanding { return false }
+            if query.text.isEmpty { return true }
+            return query.matches(
+                item.amount, fields: item.title, item.category.nonblank(or: "Uncategorized"), item.notes,
+                item.currency, item.type, item.type == "Outcome" ? "Expense" : nil,
+                item.repaymentStatus?.rawValue
+            ) || query.matches(item.remainingAmount)
         }
         let sortedGroupedItems = groupItemsByDate(items: filtered).sorted { $0.key > $1.key }
-        RecordBrowser(records: filtered, name: "Transaction", icon: "list.bullet.rectangle",
-                      search: $searchText, add: { showingAddItemView = true }) { selection in
+        RecordBrowser(
+            records: filtered, name: "Transaction", icon: "list.bullet.rectangle",
+            search: $searchText, emptyMessage: outstandingOnly ? "No outstanding payments" : nil,
+            add: { showingAddItemView = true }
+        ) { selection in
             List(selection: selection) {
                 ForEach(sortedGroupedItems, id: \.0) { (date, items) in
                     Section(header: Text(date, style: .date)) {
@@ -47,13 +56,26 @@ struct TransactionListView: View {
                                                 .foregroundStyle(.secondary)
                                                 .font(.subheadline).lineLimit(1)
                                         }
+                                        if let status = item.repaymentStatus {
+                                            Text(status.rawValue)
+                                                .font(.caption).foregroundStyle(.secondary)
+                                        }
                                     }
                                     Spacer()
                                     VStack(alignment: .trailing) {
-                                        Text(displayAmount(item.amount, currency: item.currency, income: item.type == "Income"))
-                                            .monospacedDigit()
-                                            .fontWeight(.medium)
-                                            .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
+                                        Text(
+                                            displayAmount(
+                                                item.remainingAmount, currency: item.currency,
+                                                income: item.type == "Income")
+                                        )
+                                        .monospacedDigit()
+                                        .fontWeight(.medium)
+                                        .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
+                                        if let repayments = item.repayments, repayments.count > 0 {
+                                            Text(displayAmount(item.amount, currency: item.currency))
+                                                .font(.caption).monospacedDigit().strikethrough()
+                                                .foregroundStyle(.secondary)
+                                        }
                                         Text(item.timestamp ?? Date(), style: .time)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
@@ -61,6 +83,13 @@ struct TransactionListView: View {
                                 }
                             }
                             .contextMenu {
+                                if item.canRecordRepayment {
+                                    Button {
+                                        receivingPayment = item
+                                    } label: {
+                                        Label(item.repaymentAction, systemImage: "arrow.uturn.backward")
+                                    }
+                                }
                                 Button(role: .destructive) {
                                     delete([item])
                                 } label: {
@@ -72,6 +101,19 @@ struct TransactionListView: View {
                             delete(indexSet.map { items[$0] })
                         })
                     }
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if outstandingOnly || items.contains(where: \.isReimbursable) {
+                    Picker("Transactions", selection: $outstandingOnly) {
+                        Text("All").tag(false)
+                        Text("Outstanding").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .background(.bar)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -144,6 +186,9 @@ struct TransactionListView: View {
             }
             .sheet(isPresented: $showingAddItemView) {
                 AddItemView()
+            }
+            .sheet(item: $receivingPayment) { item in
+                RepaymentForm(item: item)
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
                 switch result {

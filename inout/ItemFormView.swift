@@ -27,9 +27,15 @@ struct ItemFormView: View {
     var body: some View {
         Form {
             Section {
-                EntryFields(existingTitle: existingTitle, amount: $amount, currency: $currency,
-                            type: $type, category: $category, notes: $notes)
+                EntryFields(
+                    existingTitle: existingTitle, amount: $amount, currency: $currency,
+                    type: $type, category: $category, notes: $notes, allowsReimbursement: true)
                 DatePicker("Date", selection: $date)
+                if type == Item.reimbursableType {
+                    Text("Track money you expect back. The payment and repayments stay out of income and expenses.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section(header: Text("Photos")) {

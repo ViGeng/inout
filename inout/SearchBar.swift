@@ -1,16 +1,33 @@
 #if os(macOS)
-import SwiftUI
 import AppKit
+import SwiftUI
+
+struct SearchableSidebar<Content: View>: View {
+    @Binding var search: String
+    var prompt = "Search"
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SearchBar(text: $search, prompt: prompt)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            content()
+        }
+        .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 520)
+    }
+}
 
 /// Keep search in the sidebar even when the window toolbar is occupied by tabs.
-struct SearchBar: NSViewRepresentable {
+private struct SearchBar: NSViewRepresentable {
     @Binding var text: String
+    let prompt: String
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "Search"
+        field.placeholderString = prompt
         field.delegate = context.coordinator
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return field

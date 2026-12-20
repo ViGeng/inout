@@ -32,6 +32,7 @@
 		ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyPhotos.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacySubscriptions.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyTransactions.xcdatamodel; sourceTree = "<group>"; };
+		ABBB00010000000000000007 /* LegacyRecurringIncome.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyRecurringIncome.xcdatamodel; sourceTree = "<group>"; };
 		B66860072E0957520004740D /* inout.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = inout.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B668601D2E0957530004740D /* inoutTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = inoutTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B66860272E0957530004740D /* inoutUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = inoutUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -621,6 +622,7 @@
 			isa = XCVersionGroup;
 			children = (
 				ABBB00010000000000000003 /* In_out.xcdatamodel */,
+				ABBB00010000000000000007 /* LegacyRecurringIncome.xcdatamodel */,
 				ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */,
 				ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */,
 				ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */,

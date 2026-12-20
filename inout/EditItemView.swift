@@ -84,18 +84,19 @@ struct EditItemView: View {
     }
 
     private func saveItem(amount: NSDecimalNumber) {
-        item.amount = amount
-        item.title = title.isEmpty ? nil : title
-        item.currency = currency
-        item.type = type
-        item.category = category
-        item.notes = notes.isEmpty ? nil : notes
-        item.timestamp = date
-
-        let removed = existingPhotos.filter { !selectedPhotoData.contains($0.data) }.map(\.photo)
-        let originalData = Set(existingPhotos.map(\.data))
-        let added = selectedPhotoData.filter { !originalData.contains($0) }
         do {
+            try Item.validatePayment(type: type, amount: amount, currency: currency, date: date, editing: item)
+            item.amount = amount
+            item.title = title.isEmpty ? nil : title
+            item.currency = currency
+            item.type = type
+            item.category = category
+            item.notes = notes.isEmpty ? nil : notes
+            item.timestamp = date
+
+            let removed = existingPhotos.filter { !selectedPhotoData.contains($0.data) }.map(\.photo)
+            let originalData = Set(existingPhotos.map(\.data))
+            let added = selectedPhotoData.filter { !originalData.contains($0) }
             try PhotoManager.shared.save(item, adding: added, removing: removed, in: viewContext)
             HapticManager.shared.playSuccess()
             presentationMode.wrappedValue.dismiss()

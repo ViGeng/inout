@@ -2,22 +2,44 @@
 
 Track one-time and recurring income and expenses on iPhone and Mac.
 
+## Install or update on Mac
+
+With the full version of Xcode installed, double-click [Install.command](Install.command) in Finder or run `./Install.command` in the project root. Xcode builds a Release version for this Mac using local ad hoc signing. The build includes uncommitted changes. The script does not pull from Git.
+
+The script checks the top level of `~/Applications` and `/Applications` for the bundle identifier `com.vigeng.inout`. It updates a single existing copy in place or installs a new copy at `~/Applications/inout.app`. If it finds multiple copies or an unsafe destination, it stops without replacing anything.
+
+The script verifies the build before asking running copies of inout to quit, including debug builds launched from Xcode. It then swaps in the new app and opens it. The installer leaves the database, preferences and photos in place.
+
+To try the build in a separate folder without quitting or launching inout, run `./Install.command --install-only "$HOME/Desktop/Inout Test"`.
+
 ## Features
 
 - Choose a category, enter an amount and select the currency on the same row. Notes are optional. Older records keep their titles.
-- **Transactions** records one-time income and expenses with a date and optional photos.
+- **Transactions** records income, expenses and reimbursable payments with a date and optional photos.
 - **Recurring** uses the same fields for repeating income and expenses such as paychecks, rent and subscriptions. Choose a frequency, start date and optional end date.
 - Browse records side by side with their details on Mac. On iPhone, tap a row to see its details.
 - Search both lists by category, amount, type, currency, notes or an existing title. Both `12,50` and `12.50` match the same amount.
 - Delete a row with a swipe on iPhone or its context menu on Mac.
-- Dashboard with monthly income, expenses and balance. The chart spans six calendar months ending at the latest transaction in the selected summary currency.
+- Dashboard shows monthly income, expenses and balance. The chart spans six calendar months ending at the latest transaction in the selected summary currency.
+- On Mac, Dashboard uses the same split layout as Transactions and Recurring. Select a month in the sidebar to see its category breakdown below the chart. The latest matching month appears by default, and the chart uses the selected row’s currency.
 - Monthly category breakdowns show spending shares using positive category totals. Credits remain in net expenses.
 - Open **Dashboard → Exchange Rates** to set a manual exchange rate into your local currency. Each transaction uses the latest rate effective on its date. The app falls back to fixed estimates in `CurrencyConverter.swift`, then shows currencies with no rate separately. Rates are device-local preferences and are excluded from CSV and database snapshots.
-- Summary numbers displayed as integers.
+- Monthly summaries display whole numbers. Outstanding balances keep their original precision.
 - CSV import/export for transactions (photos ignored). Export uses ISO 8601 timestamps. Import supports UTF-8 BOM, quoted multi-line fields and date-only values (YYYY-MM-DD).
   - Use the column order `title,amount,currency,type,category,notes,timestamp`. The header is optional. Quote amounts with a decimal comma, e.g. `"12,34"`. Omit thousands separators.
   - Rows with invalid amounts, timestamps, types or column counts are skipped. The CSV type for an expense is `Outcome`. Blank types default to `Outcome`.
+  - Refundable deposits and advances use the type `Reimbursable`. When any transaction has money returned, the export adds a final `repayments` column. Each entry pairs a date with an amount in the original currency, as in `2026-02-01=30|2026-02-10=70`. The importer accepts both formats and skips a whole row if its repayment history is invalid.
   - Import Settings controls duplicate detection across saved transactions and earlier rows. By default, amount, title, type and currency must match within one minute. Turn all checks off to retain repeated rows.
+
+## Refunds and reimbursements
+
+For a rental deposit or a ticket that your employer will repay, choose **Reimbursable** when adding or editing a transaction. Open the transaction and choose **Record Repayment** as money comes back. **Outstanding** in Transactions filters the open payments, and Dashboard shows the remaining totals by currency. Neither the advance nor its repayment counts toward personal income or spending.
+
+For a purchase you return, open the original expense and choose **Record Refund**. A partial refund leaves the net expense in the original month and category, using the exchange rate on the purchase date. A full refund brings the expense to zero. The transaction and its photos remain available.
+
+Both actions are also available from the transaction’s context menu. The form fills in the remaining amount. You can enter a smaller amount and select the return date. The app closes the balance when it reaches zero. To correct a mistake, remove the individual entry from the transaction history. Deleting the original transaction also deletes its repayment history.
+
+You can search Transactions by the original amount, the remaining balance or the status shown on the row.
 
 ## Demo Video
 

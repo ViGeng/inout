@@ -4,18 +4,24 @@ import CoreData
 struct TransactionTypePicker: View {
     @Binding var type: String
     @Binding var category: String
+    var allowsReimbursement = false
 
     var body: some View {
         // Only a user change should clear the category, never loading an existing record.
-        let selection = Binding(get: { type }, set: { newType in
-            if type != newType {
+        let selection = Binding(
+            get: { type },
+            set: { newType in
+                if Item.categoryType(for: type) != Item.categoryType(for: newType) {
+                    category = ""
+                }
                 type = newType
-                category = ""
-            }
-        })
+            })
         Picker("Type", selection: selection) {
             Text("Income").tag("Income")
             Text("Expense").tag("Outcome")
+            if allowsReimbursement {
+                Text("Reimbursable").tag(Item.reimbursableType)
+            }
         }
         .pickerStyle(.segmented)
     }

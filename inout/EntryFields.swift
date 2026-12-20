@@ -8,10 +8,11 @@ struct EntryFields: View {
     @Binding var type: String
     @Binding var category: String
     @Binding var notes: String
+    var allowsReimbursement = false
 
     var body: some View {
-        TransactionTypePicker(type: $type, category: $category)
-        CategoryPicker(type: type, category: $category)
+        TransactionTypePicker(type: $type, category: $category, allowsReimbursement: allowsReimbursement)
+        CategoryPicker(type: Item.categoryType(for: type), category: $category)
             .pickerStyle(.menu)
             .accessibilityIdentifier("entry.category")
         TransactionAmountRow(amount: $amount, currency: $currency)

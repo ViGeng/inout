@@ -4,7 +4,7 @@ import Testing
 
 struct MigrationTests {
     @MainActor
-    @Test(arguments: ["LegacyTransactions", "LegacyPhotos", "LegacySubscriptions"])
+    @Test(arguments: ["LegacyTransactions", "LegacyPhotos", "LegacySubscriptions", "LegacyRecurringIncome"])
     func upgradePreservesRecordsAndBackup(_ version: String) throws {
         let directory = try #require(Bundle.main.url(forResource: "inout", withExtension: "momd"))
         let source = try #require(NSManagedObjectModel(contentsOf: directory.appendingPathComponent("\(version).mom")))
@@ -50,6 +50,8 @@ struct MigrationTests {
         #expect(items.count == 1)
         #expect(items.first?.title == "Rent")
         #expect(items.first?.amount == amount)
+        #expect(items.first?.isReimbursable == false)
+        #expect(items.first?.repaymentHistory.isEmpty == true)
         if source.entitiesByName["Photo"] != nil {
             #expect((items.first?.photos?.firstObject as? Photo)?.filename == "receipt.jpg")
         }

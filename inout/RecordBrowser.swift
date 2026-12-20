@@ -1,5 +1,5 @@
-import SwiftUI
 import CoreData
+import SwiftUI
 
 /// The Mac keeps the list visible while smaller screens push a detail view.
 struct RecordBrowser<Record: NSManagedObject, Sidebar: View, Detail: View>: View {
@@ -7,22 +7,20 @@ struct RecordBrowser<Record: NSManagedObject, Sidebar: View, Detail: View>: View
     let name: String
     let icon: String
     @Binding var search: String
+    var emptyMessage: String? = nil
     let add: () -> Void
     @ViewBuilder let sidebar: (Binding<NSManagedObjectID?>?) -> Sidebar
     @ViewBuilder let detail: (Record) -> Detail
 
     @State private var selection: NSManagedObjectID?
+    @Environment(\.managedObjectContext) private var context
 
     var body: some View {
         #if os(macOS)
         NavigationSplitView {
-            VStack(spacing: 0) {
-                SearchBar(text: $search)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+            SearchableSidebar(search: $search) {
                 sidebar($selection)
             }
-            .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 520)
         } detail: {
             if let selection, let record = records.first(where: { $0.objectID == selection }) {
                 detail(record)
@@ -46,7 +44,8 @@ struct RecordBrowser<Record: NSManagedObject, Sidebar: View, Detail: View>: View
                 }
                 .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
                 .navigationDestination(for: NSManagedObjectID.self) { id in
-                    if let record = records.first(where: { $0.objectID == id }) {
+                    // Settling a payment can remove this row from the filter while its detail is still open.
+                    if let record = try? context.existingObject(with: id) as? Record, !record.isDeleted {
                         detail(record)
                     }
                 }
@@ -60,6 +59,9 @@ struct RecordBrowser<Record: NSManagedObject, Sidebar: View, Detail: View>: View
                 Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
                 Text("No matching \(name.lowercased())s").font(.title2.bold())
                 Button("Clear Search") { search = "" }
+            } else if records.isEmpty, let emptyMessage {
+                Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(.secondary)
+                Text(emptyMessage).font(.title2.bold())
             } else {
                 Image(systemName: icon).font(.largeTitle).foregroundStyle(.secondary)
                 Text(records.isEmpty ? "No \(name.lowercased())s yet" : "Select a \(name.lowercased())")
