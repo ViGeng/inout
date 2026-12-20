@@ -23,3 +23,7 @@ All 35 macOS XCTest cases and the four database migration cases passed. A separa
 ## 2026-12-20 23:50 CET | Local sample data verification
 
 The goal was to verify partial and full returns after restarting the app. Seven sample transactions and six linked repayments survived the restart. The sample ledger data stays outside the repository.
+
+## 2026-12-20 23:58 CET | Homebrew CI for issue #5
+
+The plan was to follow the existing ViGeng tap workflow. Tagged builds now publish verified Mac archives, and a separate maintainer command updates the cask after checking the published assets. A local universal app passed packaging, signature and checksum checks. Mock requests covered first publication, reruns and conflicts. The hosted jobs have not run, and the remote tap remains unchanged.

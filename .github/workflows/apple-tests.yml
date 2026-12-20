@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 permissions:
@@ -11,7 +12,7 @@ permissions:
 
 concurrency:
   group: apple-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   test:
@@ -55,3 +56,127 @@ jobs:
             -destination "$destination" -configuration Debug \
             -only-testing:inoutTests -parallel-testing-enabled NO \
             DEVELOPMENT_TEAM="" CODE_SIGN_IDENTITY="-"
+
+  homebrew:
+    name: Test Homebrew cask
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build a universal macOS archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=0.0.0
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+            version="${BASH_REMATCH[1]}"
+          fi
+          xcodebuild -project inout.xcodeproj -scheme inout -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/build" \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$version" \
+            DEVELOPMENT_TEAM="" CODE_SIGN_IDENTITY="-" -quiet build
+          bash .github/scripts/package-macos.sh "$version" \
+            "$RUNNER_TEMP/build/Build/Products/Release/inout.app" "$RUNNER_TEMP/dist"
+      - name: Install and remove the cask on the hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          shasum -a 256 -c ./*.sha256
+          # Only the runner's tap points to the local archive before publication.
+          brew tap-new --no-git inout/ci
+          sed -E "s|https://github.com/ViGeng/inout/releases/download/v[^/]+/|file://$PWD/|" \
+            inout.rb > "$(brew --repository inout/ci)/Casks/inout.rb"
+          brew trust --cask inout/ci/inout
+          apps="$RUNNER_TEMP/Applications"
+          mkdir -p "$apps"
+          brew install --cask --require-sha --appdir="$apps" inout/ci/inout
+          codesign --verify --strict --all-architectures -R='identifier "com.vigeng.inout"' "$apps/inout.app"
+          cmp "$RUNNER_TEMP/build/Build/Products/Release/inout.app/Contents/MacOS/inout" \
+            "$apps/inout.app/Contents/MacOS/inout"
+          brew uninstall --cask inout/ci/inout
+          test ! -e "$apps/inout.app"
+      - name: Pass the verified archive to the release job
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: inout-${{ github.ref_name }}-homebrew
+          path: ${{ runner.temp }}/dist/*.zip*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish the verified macOS release
+    needs: homebrew
+    if: github.repository == 'ViGeng/inout' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: inout-${{ github.ref_name }}-homebrew
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('node:fs')
+            const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex')
+            const repo = context.repo
+            const api = github.rest.repos
+            const tag = context.ref.slice('refs/tags/'.length)
+            const zip = 'inout-' + tag.slice(1) + '-macos-universal.zip'
+            const files = [zip, zip + '.sha256'].map(name => ({ name, data: fs.readFileSync(name) }))
+            const checksum = hash(files[0].data) + '  ' + zip + '\n'
+            if (files[1].data.toString() !== checksum) throw Error('The ZIP checksum is incorrect.')
+
+            async function checkTag() {
+              const { data } = await api.getCommit({ ...repo, ref: 'tags/' + tag })
+              if (data.sha !== context.sha) throw Error('The release tag moved.')
+            }
+            await checkTag()
+            const marker = '<!-- inout-release-commit: ' + context.sha + ' -->'
+            const releases = await github.paginate(api.listReleases, { ...repo, per_page: 100 })
+            const matches = releases.filter(r => r.tag_name === tag)
+            if (matches.length > 1) throw Error('Multiple releases use this tag.')
+            let release = matches[0]
+            if (release) {
+              if (release.prerelease || !release.body?.split('\n').includes(marker)) {
+                throw Error('The existing release does not match this build.')
+              }
+              // A new ZIP can have different timestamps. Published assets must stay unchanged.
+              if (!release.draft) {
+                const uploaded = name => release.assets.find(a => a.name === name && a.state === 'uploaded')
+                const digest = uploaded(zip)?.digest?.match(/^sha256:([a-f0-9]{64})$/)?.[1]
+                const expected = 'sha256:' + hash(digest + '  ' + zip + '\n')
+                if (!digest || uploaded(zip + '.sha256')?.digest !== expected) {
+                  throw Error('The published assets do not match their checksum.')
+                }
+                return
+              }
+            } else {
+              const notes = 'This universal app requires macOS 13.5 or later. It is ad hoc signed and has not been notarized.'
+              release = (await api.createRelease({
+                ...repo, tag_name: tag, target_commitish: context.sha, draft: true,
+                name: 'In-out ' + tag, body: notes + '\n\n' + marker
+              })).data
+            }
+            const release_id = release.id
+            for (const { name, data } of files) {
+              let asset = release.assets.find(a => a.name === name)
+              if (!asset) {
+                const headers = { 'content-type': 'application/octet-stream', 'content-length': data.length }
+                asset = (await api.uploadReleaseAsset({ ...repo, release_id, name, data, headers })).data
+              }
+              if (asset?.state !== 'uploaded' || asset.digest !== 'sha256:' + hash(data)) {
+                throw Error('GitHub does not have the expected asset. Check ' + name + ' before retrying.')
+              }
+            }
+            await checkTag()
+            await api.updateRelease({ ...repo, release_id, draft: false })
