@@ -23,3 +23,7 @@ All 35 macOS XCTest cases and the four database migration cases passed. A separa
 ## 2026-12-20 23:50 CET | Local sample data verification
 
 The goal was to verify partial and full returns after restarting the app. Seven sample transactions and six linked repayments survived the restart. The sample ledger data stays outside the repository.
+
+## 2026-12-20 23:56 CET | Adaptive app icon for issue #4
+
+The goal was to make income and expenses recognizable at small sizes. The icon now pairs a green incoming arrow with a blue outgoing arrow. Xcode compiled both platform catalogs with light, dark and tinted renditions. The fallback Mac icon was checked at 16 pixels.

@@ -50,7 +50,7 @@ You can search Transactions by the original amount, the remaining balance or the
 - [ ] **iCloud Sync:** Integrate iCloud synchronization for seamless data access across devices. (Unfortunately, I cannot afford the Apple Developer Program at the moment, so this feature is not implemented yet.)
 - [x] **Recurring Transactions:** Generate due transactions on save, launch and return to the foreground. The end date is inclusive.
 - [x] **Export/Import:** Implement features to export and import transaction data. The import/export file should be in csv format and ignore all photos (currently).
-- [ ] **Improve App Icon:** Enhance the app icon for better visual appeal.
+- [x] The app icon adapts to light, dark and tinted appearances on supported systems. Xcode builds it from [two vector layers](inout/Inout.icon) and supplies fallback icons for older systems.
 - [ ] **AI Integration:** Import transactions from photos/files(pdf for example) using AI to recognize text and amounts.
 
 ## License
