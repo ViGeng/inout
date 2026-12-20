@@ -23,3 +23,7 @@ All 35 macOS XCTest cases and the four database migration cases passed. A separa
 ## 2026-12-20 23:50 CET | Local sample data verification
 
 The goal was to verify partial and full returns after restarting the app. Seven sample transactions and six linked repayments survived the restart. The sample ledger data stays outside the repository.
+
+## 2026-12-20 23:57 CET | Asset tracking for issue #2
+
+The plan was to track holdings across accounts without mixing currencies. Assets now shows dated values and category shares for each account and the whole portfolio. All 38 Mac tests and four migration cases passed on the feature branch. An iPhone simulator test in the combined app exposed a missing sheet. After the fix, the test created a bank account and a holding and verified 125.50 USD in the portfolio.

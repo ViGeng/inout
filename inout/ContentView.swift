@@ -18,6 +18,11 @@ struct ContentView: View {
                 .tabItem {
                     Label("Recurring", systemImage: "repeat")
                 }
+
+            AssetsView()
+                .tabItem {
+                    Label("Assets", systemImage: "chart.line.uptrend.xyaxis")
+                }
         }
         #if os(macOS)
         .frame(minWidth: 800, minHeight: 510)
