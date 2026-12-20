@@ -6,6 +6,10 @@ final class DashboardLayoutTests: XCTestCase {
     @MainActor
     func testSwitchingTabsKeepsSearchAndTabsInPlace() async throws {
         let window = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.toolbar != nil })
+        let frame = window.frame
+        defer { window.setFrame(frame, display: true) }
+        window.setContentSize(NSSize(width: 800, height: 610))
+        try await Task.sleep(for: .milliseconds(500))
         let root = try XCTUnwrap(window.contentView?.superview)
 
         func views(_ view: NSView) -> [NSView] {

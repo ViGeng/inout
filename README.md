@@ -100,11 +100,28 @@ The app can upgrade databases from earlier releases and from the separate Assets
 
 On a Mac with Xcode installed, double-click [Samples.command](Samples.command). It builds a temporary copy with a separate app identifier and local ad hoc signing. It leaves your installed app in place.
 
-You can also open [inout.xcodeproj](inout.xcodeproj) in Xcode, select the **inout Samples** scheme and run it on a Mac or iPhone simulator. Check that the yellow banner says **Sample data resets when you quit.** The regular scheme uses your real ledger.
+You can also open [inout.xcodeproj](inout.xcodeproj) in Xcode, select the **inout Samples** scheme and run it on a Mac or iPhone simulator. Look for **1,000 transactions** and **Sample data resets on quit.** On Mac, the notice sits below the sidebar list. The regular scheme uses your real ledger.
 
-The sample scheme uses EUR for summaries and starts a fresh in-memory ledger on each launch. Sample exchange rates stay in memory, and photo attachments are disabled. Files you explicitly export remain on disk. Quit and rerun the scheme to reset the session.
+Each launch starts a fresh in-memory ledger with 1,000 transactions across six currencies. This count includes transactions from recurring schedules. The sample scheme uses EUR for summaries. Sample exchange rates stay in memory, and photo attachments are disabled. Files you explicitly export remain on disk.
 
-Before importing anything, open **Recurring** and look for the museum pass. It charged 15 EUR on January 31, February 29 and March 31 of 2020. In **Assets**, the sample bank's EUR balance rose from 1,000 to 1,500 and closed at 1,200 when the reserve reached zero. The USD balance stayed at 400.
+### Check the starting balances and schedules
+
+The [scenario file](inout/Preview%20Content/Scenarios.csv) supplies specific cases alongside generated purchases and recurring entries. Search by title in **Transactions** or **Recurring**.
+
+| What can I check? | What should I see? |
+| --- | --- |
+| How do unusual months look? | The emergency roof repair puts September 2026 in deficit. The insurance payment arrives in October. |
+| What is still outstanding? | Two repayments leave 125 EUR on **Studio deposit**. **Airport shuttle** still has 30 USD outstanding. |
+| How do returns affect spending? | **Raincoat** costs 49 EUR in October after a November refund. **Headphones** costs zero after a full refund. |
+| Which similar entries survive? | Two **Platform ticket** purchases are 61 seconds apart. **Shared table** has an income and an expense at the same time. |
+| How does the app handle precision and missing rates? | **Cloud usage** costs 0.0075 USD. The 2,400 JPY purchase in May 2026 appears separately until you add a rate. |
+| How do calendar boundaries work? | **Museum pass** bills on January 31, February 29 and March 31 of 2020. **Annual membership** moves from February 29 to February 28 in shorter years. |
+| How do short schedules work? | **Shanghai meal allowance** covers seven consecutive days across two months. **Language tutoring** pays every two weeks across New Year. |
+| Which schedules are still pending? | **Music subscription** has a next payment. **Final bike instalment** has one payment left. Other schedules have ended. |
+
+In **Assets**, the sample bank's EUR balance rose from 1,000 to 1,500 and closed at 1,200 when the reserve reached zero. The USD balance stayed at 400.
+
+### Try additional imports
 
 Open **Transactions**, then choose **Import and Export**. Try each sample in a fresh session with the default duplicate settings. You can also use **Import CSV** with either linked file.
 
@@ -112,13 +129,13 @@ Open **Transactions**, then choose **Import and Export**. Try each sample in a f
 | --- | --- | --- |
 | [Household](inout/Preview%20Content/Household.csv) | The app imports 12 rows and six repayments. | The app detects 12 duplicates. |
 | [Import checks](inout/Preview%20Content/ImportChecks.csv) | The app imports four rows, skips seven invalid rows and detects one duplicate. | The app skips seven invalid rows and detects five duplicates. |
-| **10,000 transactions** | The app generates and imports 24 months of transactions with 5,000 repayments. | The app detects 10,000 duplicates. |
+| **10,000 transactions** | The app adds 24 months of varied transactions from 2022 and 2023. The count reaches 11,000. | The app detects 10,000 duplicates. |
 
-With **Household**, the March 2024 dashboard shows 3,000 EUR in income and 950 EUR in expenses. The April refund reduces the March clothing total to 40 EUR. The 1,200 JPY book stays separate. **Outstanding** shows the 175 EUR deposit balance and the 60 USD taxi balance.
+With **Household**, the count rises to 1,012. The March 2024 dashboard shows 3,000 EUR in income and 950 EUR in expenses. The April refund reduces the March clothing total to 40 EUR. The 1,200 JPY book stays separate. The new deposit and taxi balances bring the outstanding totals to 300 EUR and 90 USD.
 
 With **Import checks**, search for `東京` to find the 12.34 EUR purchase with a two-line note. Two bus fares survive because one occurred 61 seconds after the first. The fare at exactly 60 seconds counts as a duplicate.
 
-For a performance check, compare the elapsed times in the first and second import alerts on the same device. The timer includes reading or generating the CSV and saving the batch. It excludes subsequent scrolling and search. Search for `Trip 2499` and check its remaining balance of 25 EUR. The total outstanding balance should be 62,500 EUR. These timings describe the in-memory session. SQLite storage can perform differently.
+For a performance check, compare the elapsed times in the first and second import alerts on the same device. The timer includes reading or generating the CSV and saving the batch. It excludes subsequent scrolling and search. These timings describe the in-memory session. SQLite storage can perform differently.
 
 ## Tests
 

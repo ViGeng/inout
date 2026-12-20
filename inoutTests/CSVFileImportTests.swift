@@ -7,6 +7,7 @@ final class CSVFileImportTests: XCTestCase {
     func testInvalidUTF8AfterValidRowDoesNotSaveAPartialBatch() async throws {
         let session = PersistenceController.sampleSession()
         let context = session.container.ledgerContext
+        let originalCount = try context.count(for: Item.fetchRequest())
         let count = try context.count(for: LedgerEvent.events())
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -21,7 +22,7 @@ final class CSVFileImportTests: XCTestCase {
         } catch let error as CocoaError {
             XCTAssertTrue([.fileReadCorruptFile, .fileReadInapplicableStringEncoding].contains(error.code))
         }
-        XCTAssertEqual(try context.count(for: Item.fetchRequest()), 3)
+        XCTAssertEqual(try context.count(for: Item.fetchRequest()), originalCount)
         XCTAssertEqual(try context.count(for: LedgerEvent.events()), count)
     }
 

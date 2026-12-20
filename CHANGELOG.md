@@ -55,3 +55,9 @@ The plan was to define expected results in tests and make the same datasets avai
 `Samples.command` and the **inout Samples** scheme open an in-memory ledger with recurring charges and dated holdings. The import menu offers two CSV files and a generated batch of 10,000 transactions. The README lists the expected totals and duplicate counts.
 
 The Mac suite passed 50 tests, and the iPhone simulator passed 49. Both passed seven SQLite migration cases. The new iPhone UI test imported Household, checked the outstanding deposit and verified that a relaunch removed the import. The Mac launcher started a separate app with both CSVs. Swift lint passed on the changed lines.
+
+## 2026-12-21 00:54 CET | A varied 1,000-transaction sample ledger
+
+The plan was to make the dashboard useful immediately and keep the sample notice clear of the search field. The starting ledger now has 105 income entries, 868 expenses and 27 reimbursable payments. It includes 11 recurring schedules and six currencies. The optional stress import adds 10,000 rows. Mac windows reserve space for all four tabs and show the live count at the bottom of the sidebar.
+
+The Mac suite passed 52 tests, and the iPhone simulator passed 51. Each passed seven migration cases. The iPhone UI test verified the count before import, after import and after relaunch. The Mac layout test switched tabs at 800 points, and the sample window was checked in dark and light appearances. Swift lint passed on the changed lines.

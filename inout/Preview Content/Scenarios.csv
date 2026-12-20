@@ -1,0 +1,35 @@
+title,amount,currency,type,category,notes,timestamp,repayments
+Studio deposit,500,EUR,Reimbursable,Deposits,Two installments have arrived.,2026-09-30,2026-10-05=300|2026-11-18=75
+Airport shuttle,30,USD,Reimbursable,Travel,The client has the receipt.,2026-11-27,
+Team dinner,640,CNY,Reimbursable,Travel,Three colleagues paid separately.,2026-04-30,2026-04-30=150|2026-05-01=250|2026-05-05=240
+Rail advance,86.50,GBP,Reimbursable,Travel,The employer paid in the next year.,2025-12-29,2026-01-08=86.50
+Key deposit,20,EUR,Reimbursable,Deposits,The key was returned the same day.,2025-06-07,2025-06-07=20
+Raincoat,79,EUR,Outcome,Clothing,The shop gave a partial refund in November.,2026-10-31,2026-11-04=30
+Headphones,119.99,EUR,Outcome,Electronics,The order was cancelled.,2026-11-12,2026-11-12=119.99
+Flight change,235.75,USD,Outcome,Travel,The airline paid two refunds.,2026-06-28,2026-07-01=85.25|2026-08-03=25.50
+Winter boots,120,GBP,Outcome,Clothing,The shop returned the entire payment in two parts.,2025-12-20,2025-12-30=90|2026-01-04=30
+Meter adjustment,-24.86,EUR,Outcome,Utilities,The annual meter reading reduced the bill.,2026-11-20,
+Rounding correction,0.01,EUR,Outcome,Fees,,2026-11-29,
+Free admission,0,EUR,Outcome,Entertainment,The museum waived admission.,2026-08-02,
+Cloud usage,0.0075,USD,Outcome,Software,The provider bills fractions of a cent.,2026-10-14,
+,6.50,EUR,Outcome,,A cash receipt has no title or category.,2026-11-28,
+,34.95,EUR,Outcome,Groceries,The market stall accepts cash only.,2026-11-23,
+"Café, Zürich","14,95",EUR,Outcome,Dining,"The receipt reads ""Brunch"".
+We split the bill.",2026-11-25,
+東京駅の駅弁,2400,JPY,Outcome,Dining,円の換算レートは未設定です。,2026-05-23,
+上海地铁,8,CNY,Outcome,Transport,我在人民广场换乘。,2026-04-29,
+İstanbul vapuru,65,TRY,Outcome,Transport,The ferry crossed the Bosphorus.,2025-05-15,
+Platform ticket,3.20,EUR,Outcome,Transport,This is the first ticket.,2026-11-17T09:00:00Z,
+Platform ticket,3.20,EUR,Outcome,Transport,The second ticket was bought 61 seconds later.,2026-11-17T09:01:01Z,
+Shared table,45,EUR,Outcome,Dining,I paid for dinner.,2026-02-14T19:00:00Z,
+Shared table,45,EUR,Income,Gifts,A friend covered my share.,2026-02-14T19:00:00Z,
+Station locker,5,EUR,Outcome,Travel,The first payment was in euros.,2025-09-12,
+Station locker,5,GBP,Outcome,Travel,The second payment was in pounds.,2025-09-12,
+Emergency roof repair,5400,EUR,Outcome,Home repairs,A storm damaged the roof.,2026-09-03,
+Insurance payout,2200,EUR,Income,Insurance,The insurer paid part of the repair.,2026-10-08,
+Year-end bonus,1800,EUR,Income,Bonus,,2025-12-19,
+Tax refund,604.19,EUR,Income,Tax,,2026-07-09,
+Local shelter,125,EUR,Outcome,Donations,,2026-08-01,
+Camera kit with a spare battery and two lenses for the coastal photography workshop,689,EUR,Outcome,Hobbies,The title should wrap in the transaction list.,2026-06-21,
+New year tram,2.95,EUR,Outcome,Transport,The trip began just before midnight.,2025-12-31,
+New year breakfast,17.80,EUR,Outcome,Dining,The cafe opened early.,2026-01-01,

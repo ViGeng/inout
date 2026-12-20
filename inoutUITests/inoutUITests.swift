@@ -36,6 +36,8 @@ final class inoutUITests: XCTestCase {
         app.launchArguments = ["-inoutSamples", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"]
         app.launch()
         XCTAssertTrue(app.staticTexts["sample.banner"].waitForExistence(timeout: 8))
+        let count = app.staticTexts["sample.count"]
+        XCTAssertEqual(count.label, "1,000 transactions")
         tap(app.tabBars.buttons["Transactions"])
         tap(app.buttons["Import and Export"])
         tap(app.buttons["Household"])
@@ -44,6 +46,7 @@ final class inoutUITests: XCTestCase {
         XCTAssertTrue(report.waitForExistence(timeout: 5))
         XCTAssertTrue(report.label.contains("Import took"), report.label)
         tap(alert.buttons["OK"])
+        XCTAssertEqual(count.label, "1,012 transactions")
         tap(app.segmentedControls.buttons["Outstanding"])
         let deposit = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rental deposit'")).firstMatch
         XCTAssertTrue(deposit.waitForExistence(timeout: 5))
@@ -51,8 +54,9 @@ final class inoutUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.staticTexts["sample.banner"].waitForExistence(timeout: 8))
+        XCTAssertEqual(count.label, "1,000 transactions")
         tap(app.tabBars.buttons["Transactions"])
-        XCTAssertFalse(app.segmentedControls.buttons["Outstanding"].exists)
+        tap(app.segmentedControls.buttons["Outstanding"])
         XCTAssertFalse(deposit.exists)
     }
 

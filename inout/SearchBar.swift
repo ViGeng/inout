@@ -2,7 +2,12 @@
 import AppKit
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var sidebarLimit: CGFloat = 520
+}
+
 struct SearchableSidebar<Content: View>: View {
+    @Environment(\.sidebarLimit) private var sidebarLimit
     @Binding var search: String
     var prompt = "Search"
     @ViewBuilder let content: () -> Content
@@ -13,8 +18,12 @@ struct SearchableSidebar<Content: View>: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             content()
+            if PersistenceController.isSampleSession {
+                Divider()
+                SampleNotice()
+            }
         }
-        .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 520)
+        .navigationSplitViewColumnWidth(min: 264, ideal: min(350, sidebarLimit), max: sidebarLimit)
     }
 }
 
