@@ -94,11 +94,11 @@ This work is licensed under a [Creative Commons Attribution-NonCommercial-ShareA
 
 ## Database upgrades
 
-The app includes earlier schemas through the introduction of repayments. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
+The app can upgrade databases from earlier releases and from the separate Assets and ledger builds. After upgrading, use this build or a newer compatible version to open the database. Older builds cannot read the combined schema. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
 
 ## Tests
 
-GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The iPhone UI tests in Xcode use an in-memory database and check entry, search, recurring income and expenses, and the dashboard.
+GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The iPhone UI tests use an in-memory database. They also verify that a newly added holding appears in the portfolio.
 
 Run the macOS suite locally with a full Xcode installation.
 

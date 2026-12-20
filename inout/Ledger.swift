@@ -156,7 +156,11 @@ final class LedgerContext: NSManagedObjectContext, @unchecked Sendable {
             Self.writer.lock()
             defer { Self.writer.unlock() }
             let next = try lastSequence() + 1
-            let event = LedgerEvent(context: self)
+            // During an upgrade, both the source model and the destination model describe LedgerEvent.
+            guard let entity = NSEntityDescription.entity(forEntityName: "LedgerEvent", in: self) else {
+                throw LedgerError.invalid
+            }
+            let event = LedgerEvent(entity: entity, insertInto: self)
             event.sequence = next
             event.recordedAt = Date()
             event.version = Self.version

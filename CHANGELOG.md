@@ -39,3 +39,11 @@ The plan was to preserve edits and rebuild current records without reading the w
 ## 2026-12-20 23:58 CET | Homebrew CI for issue #5
 
 The plan was to follow the existing ViGeng tap workflow. Tagged builds now publish verified Mac archives, and a separate maintainer command updates the cask after checking the published assets. A local universal app passed packaging, signature and checksum checks. Mock requests covered first publication, reruns and conflicts. The hosted jobs have not run, and the remote tap remains unchanged.
+
+## 2026-12-21 00:03 CET | Combined build and cross-branch migrations
+
+The plan was to let a database from either feature branch open in the combined app. The integration build includes both earlier schemas. Event creation now uses the current context's model so that an upgrade can load two models with the same event class.
+
+The Mac suite passed 43 tests, and the iPhone simulator passed 42. Each platform also passed seven SQLite migration cases. The iPhone UI test added an account and a holding and verified the portfolio total. Swift lint passed on the new source files and tests.
+
+The combined Release build passed local packaging and signature checks for both Mac architectures. A simulated tap update produced the same cask as the packaging script, skipped a duplicate and rejected a corrupted archive. GitHub Actions and the live tap were not changed remotely.
