@@ -12,6 +12,10 @@ The script verifies the build before asking running copies of inout to quit, inc
 
 To try the build in a separate folder without quitting or launching inout, run `./Install.command --install-only "$HOME/Desktop/Inout Test"`.
 
+## Homebrew
+
+Once a release has been added to [ViGeng's Homebrew tap](https://github.com/ViGeng/homebrew-tap), users can install it with `brew install --cask vigeng/tap/inout`. The app supports Apple Silicon and Intel Macs running macOS 13.5 or later. It uses ad hoc signing and has no Apple notarization. The cask leaves macOS quarantine checks in place.
+
 ## Features
 
 - Choose a category, enter an amount and select the currency on the same row. Notes are optional. Older records keep their titles.
@@ -101,3 +105,11 @@ Run the macOS suite locally with a full Xcode installation.
 ```sh
 xcodebuild test -project inout.xcodeproj -scheme inout -destination 'platform=macOS' -only-testing:inoutTests
 ```
+
+## Publishing a Homebrew release
+
+The Apple tests workflow also builds a universal app on macOS, packages it and checks installation and removal in a temporary tap on the runner. Pull requests, branch pushes and manual runs do not publish anything.
+
+1. When a release is authorized, push a new tag in the form `vX.Y.Z` to `ViGeng/inout`. After the tests and cask checks pass, the workflow publishes the ZIP and its SHA-256 checksum as a GitHub release. It never writes to the tap.
+2. After publication, run `python3 .github/scripts/update-homebrew.py vX.Y.Z` from the same tagged checkout. The maintainer needs GitHub CLI access to update `ViGeng/homebrew-tap`. The script verifies the tag, published archive and checksum before creating or updating `Casks/inout.rb` on the tap's main branch.
+3. Review the cask if the script reports concurrent changes or a version conflict. Repeating the command for the same verified release leaves the cask unchanged.

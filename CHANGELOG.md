@@ -35,3 +35,7 @@ The plan was to track holdings across accounts without mixing currencies. Assets
 ## 2026-12-20 23:57 CET | Append-only ledger for issue #3
 
 The plan was to preserve edits and rebuild current records without reading the whole history for each query. The UI and background importer now save versioned events alongside their current records. All 39 Mac tests and five SQLite migration cases passed on this branch. The tests cover failed saves, incompatible versions and replay after a 2,000-row import.
+
+## 2026-12-20 23:58 CET | Homebrew CI for issue #5
+
+The plan was to follow the existing ViGeng tap workflow. Tagged builds now publish verified Mac archives, and a separate maintainer command updates the cask after checking the published assets. A local universal app passed packaging, signature and checksum checks. Mock requests covered first publication, reruns and conflicts. The hosted jobs have not run, and the remote tap remains unchanged.
