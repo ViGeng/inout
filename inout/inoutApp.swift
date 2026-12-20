@@ -43,6 +43,16 @@ struct inoutApp: App {
             } else {
                 ContentView()
                     .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if PersistenceController.isSampleSession {
+                            Text("Sample data resets when you quit.")
+                                .font(.subheadline.bold())
+                                .padding(6)
+                                .frame(maxWidth: .infinity)
+                                .background(.yellow.opacity(0.25))
+                                .accessibilityIdentifier("sample.banner")
+                        }
+                    }
                     .onAppear(perform: generateTransactions)
             }
         }

@@ -78,15 +78,29 @@ struct CSVManager {
     
     typealias ImportResult = (imported: Int, skipped: Int, duplicates: Int)
 
-    static func importFile(_ url: URL, coordinator: NSPersistentStoreCoordinator,
-                           criteria: DuplicateCriteria) async throws -> ImportResult {
+    enum ImportSource {
+        case file(URL)
+        case generated(@Sendable () -> String)
+
+        func read() throws -> String {
+            switch self {
+            case .file(let url):
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                return try String(contentsOf: url, encoding: .utf8)
+            case .generated(let generate):
+                return generate()
+            }
+        }
+    }
+
+    static func importCSV(
+        _ source: ImportSource, coordinator: NSPersistentStoreCoordinator, criteria: DuplicateCriteria
+    ) async throws -> ImportResult {
         let context = LedgerContext(concurrencyType: .privateQueueConcurrencyType)
         context.persistentStoreCoordinator = coordinator
         return try await context.perform {
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            let text = try String(contentsOf: url, encoding: .utf8)
-            return try importRows(text, into: context, duplicateCriteria: criteria)
+            try importRows(source.read(), into: context, duplicateCriteria: criteria)
         }
     }
 
@@ -102,6 +116,7 @@ struct CSVManager {
         var imported = 0
         var skipped = 0
         var duplicates = 0
+        let hadChanges = context.hasChanges
         let dateFormats = [
             "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX",
             "yyyy-MM-dd'T'HH:mm:ssXXXXX",
@@ -198,7 +213,15 @@ struct CSVManager {
             imported += 1
         }
 
-        guard imported > 0 else { return (0, skipped, duplicates) }
+        guard imported > 0 else {
+            // Discard rejected rows without rolling back edits that predate the import.
+            if hadChanges {
+                context.processPendingChanges()
+            } else if context.hasChanges {
+                context.rollback()
+            }
+            return (0, skipped, duplicates)
+        }
         if !categoryTypePairs.isEmpty {
             let request: NSFetchRequest<Category> = Category.fetchRequest()
             for category in try context.fetch(request) {

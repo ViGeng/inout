@@ -10,7 +10,8 @@ struct DashboardView: View {
     @State private var selectedMonth: MonthlySummary.ID?
     #endif
 
-    @AppStorage(ExchangeRateHistory.storageKey) private var rateData = Data()
+    @AppStorage(ExchangeRateHistory.storageKey) private var savedRates = Data()
+    @State private var sampleRates = Data()
     @State private var showingRates = false
 
     private var currencies: [String] {
@@ -34,7 +35,8 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        let history = try? ExchangeRateHistory(data: rateData)
+        let rateData = PersistenceController.isSampleSession ? $sampleRates : $savedRates
+        let history = try? ExchangeRateHistory(data: rateData.wrappedValue)
         let summaries = MonthlySummary.group(items, history: history ?? ExchangeRateHistory())
         let visible = filteredSummaries(summaries)
         let outstanding = Item.outstandingTotals(items)
@@ -92,7 +94,7 @@ struct DashboardView: View {
             #endif
         }
         .sheet(isPresented: $showingRates) {
-            ExchangeRatesView(data: $rateData, currencies: currencies)
+            ExchangeRatesView(data: rateData, currencies: currencies)
         }
     }
 

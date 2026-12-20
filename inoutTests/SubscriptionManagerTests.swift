@@ -40,6 +40,21 @@ final class SubscriptionManagerTests: XCTestCase {
         XCTAssertEqual(plan.lastGeneratedDate, date(2024, 3, 31))
     }
 
+    func testAnnualRenewalReturnsToLeapDayAfterThreeShorterYears() throws {
+        let context = PersistenceController(inMemory: true).container.ledgerContext
+        let plan = subscription(in: context)
+        plan.startDate = date(2024, 2, 29)
+        plan.cycleUnit = "year"
+        plan.endDate = date(2028, 2, 29, hour: 0)
+        try SubscriptionManager.generateTransactions(in: context, now: date(2027, 3, 1))
+        try context.rebuildProjections()
+        try SubscriptionManager.generateTransactions(in: context, now: date(2029, 3, 1))
+        let dates = try context.fetch(Item.transactionRequest).compactMap(\.timestamp)
+        XCTAssertEqual(
+            dates,
+            [date(2028, 2, 29), date(2027, 2, 28), date(2026, 2, 28), date(2025, 2, 28), date(2024, 2, 29)])
+    }
+
     func testMonthlySalaryKeepsCategoryAndNotesWithoutATitle() throws {
         let pc = PersistenceController(inMemory: true)
         let context = pc.container.viewContext

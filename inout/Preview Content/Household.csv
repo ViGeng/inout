@@ -1,0 +1,13 @@
+title,amount,currency,type,category,notes,timestamp,repayments
+December pay,2800,EUR,Income,Salary,,2023-12-20,
+December rent,900,EUR,Outcome,Rent,,2023-12-01,
+Train,18,EUR,Outcome,Transport,,2024-01-15,
+Rental deposit,500,EUR,Reimbursable,Rent,Two installments,2024-02-29,2024-03-01=300|2024-04-04=25
+Conference,250,EUR,Reimbursable,Travel,Employer paid in full,2024-02-12,2024-03-15=250
+Taxi,100,USD,Reimbursable,Travel,Shared ride,2024-02-20,2024-02-22=40
+March pay,3000,EUR,Income,Salary,,2024-03-25,
+March rent,910,EUR,Outcome,Rent,,2024-03-01,
+Jacket,80,EUR,Outcome,Clothing,Partial refund next month,2024-03-02,2024-04-08=30
+Shoes,49.99,EUR,Outcome,Clothing,Full refund,2024-03-03,2024-03-04=49.99
+Store credit,-10,EUR,Outcome,Clothing,,2024-03-05,
+Book,1200,JPY,Outcome,Books,No built-in exchange rate,2024-03-06,

@@ -47,3 +47,11 @@ The plan was to let a database from either feature branch open in the combined a
 The Mac suite passed 43 tests, and the iPhone simulator passed 42. Each platform also passed seven SQLite migration cases. The iPhone UI test added an account and a holding and verified the portfolio total. Swift lint passed on the new source files and tests.
 
 The combined Release build passed local packaging and signature checks for both Mac architectures. A simulated tap update produced the same cask as the packaging script, skipped a duplicate and rejected a corrupted archive. GitHub Actions and the live tap were not changed remotely.
+
+## 2026-12-21 00:22 CET | Disposable sample sessions and CSV regression tests for issue #7
+
+The plan was to define expected results in tests and make the same datasets available for manual checks. The first tests exposed pending Core Data changes after a rejected repayment history. The importer now discards those changes while preserving an existing draft.
+
+`Samples.command` and the **inout Samples** scheme open an in-memory ledger with recurring charges and dated holdings. The import menu offers two CSV files and a generated batch of 10,000 transactions. The README lists the expected totals and duplicate counts.
+
+The Mac suite passed 50 tests, and the iPhone simulator passed 49. Both passed seven SQLite migration cases. The new iPhone UI test imported Household, checked the outstanding deposit and verified that a relaunch removed the import. The Mac launcher started a separate app with both CSVs. Swift lint passed on the changed lines.

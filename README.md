@@ -96,11 +96,35 @@ This work is licensed under a [Creative Commons Attribution-NonCommercial-ShareA
 
 The app can upgrade databases from earlier releases and from the separate Assets and ledger builds. After upgrading, use this build or a newer compatible version to open the database. Older builds cannot read the combined schema. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
 
+## Try the sample data
+
+On a Mac with Xcode installed, double-click [Samples.command](Samples.command). It builds a temporary copy with a separate app identifier and local ad hoc signing. It leaves your installed app in place.
+
+You can also open [inout.xcodeproj](inout.xcodeproj) in Xcode, select the **inout Samples** scheme and run it on a Mac or iPhone simulator. Check that the yellow banner says **Sample data resets when you quit.** The regular scheme uses your real ledger.
+
+The sample scheme uses EUR for summaries and starts a fresh in-memory ledger on each launch. Sample exchange rates stay in memory, and photo attachments are disabled. Files you explicitly export remain on disk. Quit and rerun the scheme to reset the session.
+
+Before importing anything, open **Recurring** and look for the museum pass. It charged 15 EUR on January 31, February 29 and March 31 of 2020. In **Assets**, the sample bank's EUR balance rose from 1,000 to 1,500 and closed at 1,200 when the reserve reached zero. The USD balance stayed at 400.
+
+Open **Transactions**, then choose **Import and Export**. Try each sample in a fresh session with the default duplicate settings. You can also use **Import CSV** with either linked file.
+
+| Sample | What should happen on the first import? | What should happen on a repeat? |
+| --- | --- | --- |
+| [Household](inout/Preview%20Content/Household.csv) | The app imports 12 rows and six repayments. | The app detects 12 duplicates. |
+| [Import checks](inout/Preview%20Content/ImportChecks.csv) | The app imports four rows, skips seven invalid rows and detects one duplicate. | The app skips seven invalid rows and detects five duplicates. |
+| **10,000 transactions** | The app generates and imports 24 months of transactions with 5,000 repayments. | The app detects 10,000 duplicates. |
+
+With **Household**, the March 2024 dashboard shows 3,000 EUR in income and 950 EUR in expenses. The April refund reduces the March clothing total to 40 EUR. The 1,200 JPY book stays separate. **Outstanding** shows the 175 EUR deposit balance and the 60 USD taxi balance.
+
+With **Import checks**, search for `東京` to find the 12.34 EUR purchase with a two-line note. Two bus fares survive because one occurred 61 seconds after the first. The fare at exactly 60 seconds counts as a duplicate.
+
+For a performance check, compare the elapsed times in the first and second import alerts on the same device. The timer includes reading or generating the CSV and saving the batch. It excludes subsequent scrolling and search. Search for `Trip 2499` and check its remaining balance of 25 EUR. The total outstanding balance should be 62,500 EUR. These timings describe the in-memory session. SQLite storage can perform differently.
+
 ## Tests
 
 GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The iPhone UI tests use an in-memory database. They also verify that a newly added holding appears in the portfolio.
 
-Run the macOS suite locally with a full Xcode installation.
+Run the macOS suite locally with a full Xcode installation. If Xcode cannot find a development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual` for local ad hoc signing.
 
 ```sh
 xcodebuild test -project inout.xcodeproj -scheme inout -destination 'platform=macOS' -only-testing:inoutTests

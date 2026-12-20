@@ -31,6 +31,32 @@ final class inoutUITests: XCTestCase {
     }
 
     @MainActor
+    func testSampleImportResetsOnRelaunch() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inoutSamples", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["sample.banner"].waitForExistence(timeout: 8))
+        tap(app.tabBars.buttons["Transactions"])
+        tap(app.buttons["Import and Export"])
+        tap(app.buttons["Household"])
+        let alert = app.alerts["Import Complete"]
+        let report = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Imported: 12'")).firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        XCTAssertTrue(report.label.contains("Import took"), report.label)
+        tap(alert.buttons["OK"])
+        tap(app.segmentedControls.buttons["Outstanding"])
+        let deposit = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rental deposit'")).firstMatch
+        XCTAssertTrue(deposit.waitForExistence(timeout: 5))
+        XCTAssertTrue(deposit.label.contains("175 EUR"), deposit.label)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["sample.banner"].waitForExistence(timeout: 8))
+        tap(app.tabBars.buttons["Transactions"])
+        XCTAssertFalse(app.segmentedControls.buttons["Outstanding"].exists)
+        XCTAssertFalse(deposit.exists)
+    }
+
+    @MainActor
     func testTransactionUpdatesDashboardAndResetsBetweenLaunches() {
         let app = XCUIApplication.isolated()
         app.launch()

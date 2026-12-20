@@ -1,0 +1,14 @@
+title,amount,currency,type,category,notes,timestamp,repayments
+"Café, 東京","12,34",eur,expense,Food,"First line
+He said ""hello"".",2024-02-29,
+Bad date,1,EUR,Outcome,Rejected,,2023-02-29,
+Bus,3,EUR,Outcome,Transport,,2024-03-01T10:00:00Z,
+bus,3.00,eur,out,Rejected,Exactly one minute later,2024-03-01T11:01:00+01:00,
+Bus,3,EUR,Outcome,Transport,One second outside the window,2024-03-01T10:01:01Z,
+Too short,10,EUR,Income
+Bad amount,12EUR,EUR,Income,Rejected,,2024-03-05,
+Bad type,10,EUR,Other,Rejected,,2024-03-05,
+Too early,10,EUR,Outcome,Rejected,,2024-03-05,2024-03-04=1
+Too much,10,EUR,Reimbursable,Rejected,,2024-03-05,2024-03-06=4|2024-03-07=7
+"Bad quote"x,1,EUR,Outcome,Rejected,,2024-03-05,
+Deposit,10,EUR,Reimbursable,Rent,,2024-03-05,2024-03-06=3

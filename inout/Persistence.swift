@@ -9,7 +9,12 @@ import CoreData
 import Combine
 
 final class PersistenceController: ObservableObject {
+    static let isSampleSession =
+        ProcessInfo.processInfo.arguments.contains("-inoutSamples")
+        || Bundle.main.bundleIdentifier == "com.vigeng.inout.samples"
+
     static let shared: PersistenceController = {
+        if isSampleSession { return sampleSession() }
         let process = ProcessInfo.processInfo
         let uiTesting = process.arguments.contains("-inoutUITesting")
         let testing = uiTesting || process.environment["XCTestConfigurationFilePath"] != nil
@@ -23,6 +28,17 @@ final class PersistenceController: ObservableObject {
         }
         return controller
     }()
+
+    static func sampleSession() -> PersistenceController {
+        let controller = PersistenceController(inMemory: true)
+        guard controller.loadError == nil else { return controller }
+        do {
+            try SampleData.seed(in: controller.container.viewContext)
+        } catch {
+            controller.loadError = error
+        }
+        return controller
+    }
 
     @MainActor
     static let preview: PersistenceController = {

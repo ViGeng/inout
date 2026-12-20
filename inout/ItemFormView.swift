@@ -39,8 +39,13 @@ struct ItemFormView: View {
             }
 
             Section(header: Text("Photos")) {
-                PhotosPicker(selection: $selectedPhotos, maxSelectionCount: 5, matching: .images) {
-                    Label("Add Photos", systemImage: "photo")
+                if PersistenceController.isSampleSession {
+                    Text("Photo attachments are disabled in sample sessions.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    PhotosPicker(selection: $selectedPhotos, maxSelectionCount: 5, matching: .images) {
+                        Label("Add Photos", systemImage: "photo")
+                    }
                 }
 
                 if !selectedPhotoData.isEmpty {
