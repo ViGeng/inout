@@ -37,9 +37,17 @@ For a rental deposit or a ticket that your employer will repay, choose **Reimbur
 
 For a purchase you return, open the original expense and choose **Record Refund**. A partial refund leaves the net expense in the original month and category, using the exchange rate on the purchase date. A full refund brings the expense to zero. The transaction and its photos remain available.
 
-Both actions are also available from the transaction’s context menu. The form fills in the remaining amount. You can enter a smaller amount and select the return date. The app closes the balance when it reaches zero. To correct a mistake, remove the individual entry from the transaction history. Deleting the original transaction also deletes its repayment history.
+Both actions are also available from the transaction’s context menu. The form fills in the remaining amount. You can enter a smaller amount and select the return date. The app closes the balance when it reaches zero. To correct a mistake, remove the individual entry from the transaction history. Deleting the original transaction removes it and its repayment history from the current view. Earlier versions remain in the local ledger.
 
 You can search Transactions by the original amount, the remaining balance or the status shown on the row.
+
+## Local ledger and migration
+
+The app saves one immutable, versioned event for each database save. The event and the current records commit together. Edits and deletions leave earlier values in the local database, including notes. CSV imports record a batch in one event. The ledger records photo references and order. The image files remain separate, and deleting a photo can remove the file.
+
+The first launch after upgrading records the existing rows in one opening event. It cannot recover changes made before the upgrade. Exchange rates remain device preferences.
+
+Views read current Core Data records. For maintenance, a developer can call `LedgerContext.rebuildProjections()` on an idle context before displaying views. It replays the ledger without creating new events and rolls back if restoration fails. A newer event format blocks writes until the app supports it.
 
 ## Demo Video
 
@@ -74,7 +82,7 @@ This work is licensed under a [Creative Commons Attribution-NonCommercial-ShareA
 
 ## Database upgrades
 
-The app includes the transaction, photo and subscription schemas from earlier releases. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
+The app includes earlier schemas through the introduction of repayments. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
 
 ## Tests
 

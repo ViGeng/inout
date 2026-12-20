@@ -19,5 +19,9 @@ final class CSVFileImportTests: XCTestCase {
         let request: NSFetchRequest<Item> = Item.fetchRequest()
         let count = try pc.container.viewContext.count(for: request)
         XCTAssertEqual(count, rows.count)
+        XCTAssertEqual(try pc.container.viewContext.count(for: LedgerEvent.events()), 1)
+        try pc.container.ledgerContext.rebuildProjections()
+        XCTAssertEqual(try pc.container.viewContext.count(for: request), rows.count)
+        XCTAssertEqual(try pc.container.viewContext.count(for: LedgerEvent.events()), 1)
     }
 }

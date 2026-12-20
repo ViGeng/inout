@@ -151,7 +151,7 @@ final class PersistenceController: ObservableObject {
 
     // All test and preview stores must agree on one entity description per class.
     private static let model = NSPersistentCloudKitContainer(name: "inout").managedObjectModel
-    private(set) var container = NSPersistentCloudKitContainer(name: "inout", managedObjectModel: PersistenceController.model)
+    private(set) var container = LedgerContainer(name: "inout", managedObjectModel: PersistenceController.model)
     @Published private(set) var loadError: Error?
     private(set) var backupURL: URL?
     private let inMemory: Bool
@@ -162,9 +162,9 @@ final class PersistenceController: ObservableObject {
     }
 
     func loadStore() {
-        guard container.persistentStoreCoordinator.persistentStores.isEmpty else { return }
+        guard loadError != nil || container.persistentStoreCoordinator.persistentStores.isEmpty else { return }
         if loadError != nil {
-            container = NSPersistentCloudKitContainer(name: "inout", managedObjectModel: Self.model)
+            container = LedgerContainer(name: "inout", managedObjectModel: Self.model)
         }
         if inMemory {
             let memory = NSPersistentStoreDescription()
@@ -195,13 +195,12 @@ final class PersistenceController: ObservableObject {
         container.loadPersistentStores { [self] _, error in
             loadError = error
             guard error == nil else { return }
-            container.viewContext.automaticallyMergesChangesFromParent = true
-            guard isNewStore else { return }
             do {
-                try Category.seedDefaults(in: container.viewContext)
+                try container.ledgerContext.bootstrapIfNeeded()
+                if isNewStore { try Category.seedDefaults(in: container.viewContext) }
             } catch {
                 container.viewContext.rollback()
-                print("Could not create default categories: \(error)")
+                loadError = error
             }
         }
     }
