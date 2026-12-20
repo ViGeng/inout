@@ -1,6 +1,6 @@
 # In-out
 
-Track one-time and recurring income and expenses on iPhone and Mac.
+Track transactions and holdings on iPhone and Mac.
 
 ## Install or update on Mac
 
@@ -30,6 +30,14 @@ To try the build in a separate folder without quitting or launching inout, run `
   - Rows with invalid amounts, timestamps, types or column counts are skipped. The CSV type for an expense is `Outcome`. Blank types default to `Outcome`.
   - Refundable deposits and advances use the type `Reimbursable`. When any transaction has money returned, the export adds a final `repayments` column. Each entry pairs a date with an amount in the original currency, as in `2026-02-01=30|2026-02-10=70`. The importer accepts both formats and skips a whole row if its repayment history is invalid.
   - Import Settings controls duplicate detection across saved transactions and earlier rows. By default, amount, title, type and currency must match within one minute. Turn all checks off to retain repeated rows.
+
+## Assets
+
+Open **Assets** and add an account for a bank, brokerage or exchange. Select the account and choose **Add Holding**. Enter the holding's name, category and currency. Record its total value on the selected date. The app does not fetch prices.
+
+Select a holding to update its value. Selecting a history entry lets you correct that day's value. Record zero when you close a position and want to keep its history. Deleting a holding removes its values from the portfolio.
+
+The account and portfolio views carry each holding's last value forward and show a separate chart and category breakdown for each currency. Changes include deposits and withdrawals. Asset values stay separate from income, expenses and transaction CSV files.
 
 ## Refunds and reimbursements
 

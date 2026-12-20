@@ -27,3 +27,7 @@ The goal was to verify partial and full returns after restarting the app. Seven 
 ## 2026-12-20 23:56 CET | Adaptive app icon for issue #4
 
 The goal was to make income and expenses recognizable at small sizes. The icon now pairs a green incoming arrow with a blue outgoing arrow. Xcode compiled both platform catalogs with light, dark and tinted renditions. The fallback Mac icon was checked at 16 pixels.
+
+## 2026-12-20 23:57 CET | Asset tracking for issue #2
+
+The plan was to track holdings across accounts without mixing currencies. Assets now shows dated values and category shares for each account and the whole portfolio. All 38 Mac tests and four migration cases passed on the feature branch. An iPhone simulator test in the combined app exposed a missing sheet. After the fix, the test created a bank account and a holding and verified 125.50 USD in the portfolio.

@@ -38,4 +38,23 @@
         <attribute name="category" optional="YES" attributeType="String"/>
         <attribute name="type" optional="YES" attributeType="String"/>
     </entity>
+    <entity name="AssetAccount" representedClassName="AssetAccount" syncable="YES" codeGenerationType="class">
+        <attribute name="ledgerID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="name" optional="YES" attributeType="String"/>
+        <relationship name="holdings" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Holding" inverseName="account" inverseEntity="Holding"/>
+    </entity>
+    <entity name="Holding" representedClassName="Holding" syncable="YES" codeGenerationType="class">
+        <attribute name="ledgerID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="name" optional="YES" attributeType="String"/>
+        <attribute name="category" optional="YES" attributeType="String"/>
+        <attribute name="currency" optional="YES" attributeType="String"/>
+        <relationship name="account" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AssetAccount" inverseName="holdings" inverseEntity="AssetAccount"/>
+        <relationship name="valuations" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Valuation" inverseName="holding" inverseEntity="Valuation"/>
+    </entity>
+    <entity name="Valuation" representedClassName="Valuation" syncable="YES" codeGenerationType="class">
+        <attribute name="ledgerID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="amount" attributeType="Decimal"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <relationship name="holding" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Holding" inverseName="valuations" inverseEntity="Holding"/>
+    </entity>
 </model>
