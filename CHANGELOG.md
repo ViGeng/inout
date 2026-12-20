@@ -31,3 +31,7 @@ The goal was to make income and expenses recognizable at small sizes. The icon n
 ## 2026-12-20 23:57 CET | Asset tracking for issue #2
 
 The plan was to track holdings across accounts without mixing currencies. Assets now shows dated values and category shares for each account and the whole portfolio. All 38 Mac tests and four migration cases passed on the feature branch. An iPhone simulator test in the combined app exposed a missing sheet. After the fix, the test created a bank account and a holding and verified 125.50 USD in the portfolio.
+
+## 2026-12-20 23:57 CET | Append-only ledger for issue #3
+
+The plan was to preserve edits and rebuild current records without reading the whole history for each query. The UI and background importer now save versioned events alongside their current records. All 39 Mac tests and five SQLite migration cases passed on this branch. The tests cover failed saves, incompatible versions and replay after a 2,000-row import.

@@ -4,7 +4,7 @@ import Testing
 
 struct MigrationTests {
     @MainActor
-    @Test(arguments: ["LegacyTransactions", "LegacyPhotos", "LegacySubscriptions", "LegacyRecurringIncome"])
+    @Test(arguments: ["LegacyTransactions", "LegacyPhotos", "LegacySubscriptions", "LegacyRecurringIncome", "LegacyRepayments"])
     func upgradePreservesRecordsAndBackup(_ version: String) throws {
         let directory = try #require(Bundle.main.url(forResource: "inout", withExtension: "momd"))
         let source = try #require(NSManagedObjectModel(contentsOf: directory.appendingPathComponent("\(version).mom")))
@@ -33,6 +33,14 @@ struct MigrationTests {
             plan.setValue("Membership", forKey: "title")
             plan.setValue("month", forKey: "cycleUnit")
         }
+        let hasRepayment = source.entitiesByName["Repayment"] != nil
+        if hasRepayment {
+            item.setValue(Item.reimbursableType, forKey: "type")
+            let payment = NSEntityDescription.insertNewObject(forEntityName: "Repayment", into: writer)
+            payment.setValue(NSDecimalNumber(string: "84.37"), forKey: "amount")
+            payment.setValue(Date(), forKey: "timestamp")
+            payment.setValue(item, forKey: "item")
+        }
         try writer.save()
         writer.reset()
         try old.remove(store)
@@ -44,14 +52,23 @@ struct MigrationTests {
             NSMigratePersistentStoresAutomaticallyOption: true,
             NSInferMappingModelAutomaticallyOption: true
         ])
-        let reader = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        let reader = LedgerContext(concurrencyType: .mainQueueConcurrencyType)
         reader.persistentStoreCoordinator = current
+        try reader.bootstrapIfNeeded()
+        try reader.bootstrapIfNeeded()
+        #expect(try reader.count(for: LedgerEvent.events()) == 1)
+        try reader.rebuildProjections()
+        reader.reset()
         let items = try reader.fetch(NSFetchRequest<Item>(entityName: "Item"))
         #expect(items.count == 1)
         #expect(items.first?.title == "Rent")
         #expect(items.first?.amount == amount)
-        #expect(items.first?.isReimbursable == false)
-        #expect(items.first?.repaymentHistory.isEmpty == true)
+        #expect(items.first?.isReimbursable == hasRepayment)
+        #expect(items.first?.repaymentHistory.isEmpty == !hasRepayment)
+        if hasRepayment {
+            #expect(items.first?.remainingAmount == 500)
+        }
+        #expect(try reader.count(for: LedgerEvent.events()) == 1)
         if source.entitiesByName["Photo"] != nil {
             #expect((items.first?.photos?.firstObject as? Photo)?.filename == "receipt.jpg")
         }

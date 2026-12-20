@@ -80,7 +80,7 @@ struct CSVManager {
 
     static func importFile(_ url: URL, coordinator: NSPersistentStoreCoordinator,
                            criteria: DuplicateCriteria) async throws -> ImportResult {
-        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        let context = LedgerContext(concurrencyType: .privateQueueConcurrencyType)
         context.persistentStoreCoordinator = coordinator
         return try await context.perform {
             let access = url.startAccessingSecurityScopedResource()
