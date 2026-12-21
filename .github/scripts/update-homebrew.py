@@ -65,7 +65,7 @@ def update(tag):
     if tree["truncated"]:
         sys.exit("GitHub returned an incomplete tap tree.")
     current = next((entry for entry in tree["tree"] if entry["path"] == CASK), None)
-    identity = {"name": "Wei Geng", "email": "wei.geng@tum.de"}
+    identity = {"name": "Wei Geng", "email": "wgeng6@gmail.com"}
     body = {
         "branch": "main", "message": f"inout {version}",
         "author": identity, "committer": identity,

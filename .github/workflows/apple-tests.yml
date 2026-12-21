@@ -111,8 +111,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  publish:
-    name: Publish the verified macOS release
+  draft:
+    name: Prepare the verified macOS release draft
     needs: homebrew
     if: github.repository == 'ViGeng/inout' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -179,4 +179,4 @@ jobs:
               }
             }
             await checkTag()
-            await api.updateRelease({ ...repo, release_id, draft: false })
+            core.info("The release draft is ready for archive review.")

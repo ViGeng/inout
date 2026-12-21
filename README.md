@@ -1,6 +1,6 @@
 # In-out
 
-In-out tracks transactions and holdings on iPhone, iPad and Mac.
+In-out tracks transactions and holdings on iPhone, iPad and Mac. [Version 1.1.0](https://github.com/ViGeng/inout/releases/tag/v1.1.0) brings transactions and schedules into one editor. Before opening an existing ledger, read [Database upgrades](#database-upgrades).
 
 ## Install or update on Mac
 
@@ -14,7 +14,7 @@ To try the build in a separate folder without quitting or launching inout, run `
 
 ## Homebrew
 
-Once a release has been added to [ViGeng's Homebrew tap](https://github.com/ViGeng/homebrew-tap), users can install it with `brew install --cask vigeng/tap/inout`. The app supports Apple Silicon and Intel Macs running macOS 13.5 or later. It uses ad hoc signing and has no Apple notarization. The cask leaves macOS quarantine checks in place.
+You can install In-out from [ViGeng's Homebrew tap](https://github.com/ViGeng/homebrew-tap) with `brew install --cask vigeng/tap/inout`. The app supports Apple Silicon and Intel Macs running macOS 13.5 or later. It uses ad hoc signing and has no Apple notarization. The cask leaves macOS quarantine checks in place.
 
 ## Features
 
@@ -158,6 +158,7 @@ xcodebuild test -project inout.xcodeproj -scheme inout -destination 'platform=ma
 
 The Apple tests workflow also builds a universal app on macOS, packages it and checks installation and removal in a temporary tap on the runner. Pull requests, branch pushes and manual runs do not publish anything.
 
-1. When a release is authorized, push a new tag in the form `vX.Y.Z` to `ViGeng/inout`. After the tests and cask checks pass, the workflow publishes the ZIP and its SHA-256 checksum as a GitHub release. It never writes to the tap.
-2. After publication, run `python3 .github/scripts/update-homebrew.py vX.Y.Z` from the same tagged checkout. The maintainer needs GitHub CLI access to update `ViGeng/homebrew-tap`. The script verifies the tag, published archive and checksum before creating or updating `Casks/inout.rb` on the tap's main branch.
-3. Review the cask if the script reports concurrent changes or a version conflict. Repeating the command for the same verified release leaves the cask unchanged.
+1. When a release is authorized, push a new tag in the form `vX.Y.Z` to `ViGeng/inout`. After the tests and cask checks pass, the workflow attaches the ZIP and its SHA-256 checksum to a draft GitHub release.
+2. Download the draft assets and verify the checksum and both architectures’ signatures. Check the archive for private data and confirm the tag still points to the reviewed commit. Preserve the hidden commit marker when editing the notes. Publish the draft and verify that the public download matches the reviewed ZIP.
+3. After publication, run `python3 .github/scripts/update-homebrew.py vX.Y.Z` from the same tagged checkout. The maintainer needs GitHub CLI access to update `ViGeng/homebrew-tap`. The script verifies the tag, published archive and checksum before creating or updating `Casks/inout.rb` on the tap's main branch.
+4. Review the cask if the script reports concurrent changes or a version conflict. Repeating the command for the same verified release leaves the cask unchanged.

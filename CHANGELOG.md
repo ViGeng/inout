@@ -73,3 +73,9 @@ The iPhone simulator passed 62 tests and both targeted UI tests. The wide iPad s
 ## 2026-12-21 02:04 CET | Integration of the Transactions update
 
 The plan was to bring the reviewed two-column layout into local `main` by fast-forwarding from `dd02515`. Both checkouts shared that base. I verified the existing test reports and reran the formatting checks. The archived Core Data model matches the previous schema with class generation disabled.
+
+## 2026-12-21 02:20 CET | In-out 1.1.0
+
+The plan was to release the combined transaction editor and sample sessions for Mac and keep the iPhone app on the same source revision. The app now reports version 1.1.0 and build 2. Source archives omit temporary exports and Xcode user settings. Tagged builds prepare a draft so the maintainer can inspect the exact ZIP before publishing it. The tap updater now uses the maintainer’s personal Git identity.
+
+The versioned build passed 64 tests on macOS and 62 on the iPhone simulator, including Swift Testing. The first simulator was busy before tests could start, so the iOS suite ran on a second simulator. The draft workflow and Homebrew updater passed offline tests for repeat runs and invalid checksums. The development build installed earlier on two iPhones still reports 1.0.

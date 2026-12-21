@@ -1,0 +1,4 @@
+/temp export-ignore
+/assets/.DS_Store export-ignore
+/inout.xcodeproj/xcuserdata export-ignore
+/inout.xcodeproj/project.xcworkspace/xcuserdata export-ignore
