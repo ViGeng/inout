@@ -2,8 +2,9 @@ import SwiftUI
 import CoreData
 
 struct ItemDetailView: View {
-    @Environment(\.managedObjectContext) private var viewContext
     @ObservedObject var item: Item
+    let schedule: Subscription?
+    let showSchedule: (Subscription) -> Void
 
     @State private var showingEditItemView = false
     @State private var selectedPhoto: Photo? = nil
@@ -47,7 +48,7 @@ struct ItemDetailView: View {
                             .foregroundStyle(.secondary)
                         Text(item.timestamp ?? Date(), formatter: itemFormatter)
                     }
-                    
+
                     if let notes = item.notes, !notes.isEmpty {
                         GridRow(alignment: .top) {
                             Text("Notes")
@@ -56,6 +57,29 @@ struct ItemDetailView: View {
                                 .lineLimit(nil)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+                }
+            }
+
+            if item.origin == .schedule {
+                Section("Source") {
+                    if let schedule {
+                        Button {
+                            showSchedule(schedule)
+                        } label: {
+                            HStack {
+                                Label(schedule.displayName, systemImage: "repeat")
+                                Spacer()
+                                Text("View Schedule")
+                                Image(systemName: "chevron.right").font(.caption)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("transaction.schedule")
+                    } else {
+                        Label("The original schedule was deleted.", systemImage: "repeat")
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -111,4 +135,3 @@ struct ItemDetailView: View {
         }
     }
 }
-

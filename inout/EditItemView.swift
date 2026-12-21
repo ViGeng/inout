@@ -1,5 +1,5 @@
-import SwiftUI
 import CoreData
+import SwiftUI
 
 struct EditItemView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -14,7 +14,7 @@ struct EditItemView: View {
     @State private var category: String = ""
     @State private var notes: String = ""
     @State private var date: Date = Date()
-    @State private var selectedPhotoData: [Data] = []
+    @State private var photos = TransactionPhotos()
     @State private var existingPhotos: [(photo: Photo, data: Data)] = []
 
     // Alert state
@@ -31,7 +31,7 @@ struct EditItemView: View {
                 category: $category,
                 notes: $notes,
                 date: $date,
-                selectedPhotoData: $selectedPhotoData
+                photos: $photos
             )
             .navigationTitle("Edit Transaction")
             .toolbar {
@@ -49,6 +49,7 @@ struct EditItemView: View {
                             showingAlert = true
                         }
                     }
+                    .disabled(photos.pending > 0)
                 }
             }
             .onAppear(perform: populateStateFromItem)
@@ -61,7 +62,7 @@ struct EditItemView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 520, minHeight: 420)
+            .frame(minWidth: 480, idealWidth: 520, minHeight: 420)
         #endif
     }
 
@@ -73,13 +74,13 @@ struct EditItemView: View {
         category = item.category ?? ""
         notes = item.notes ?? ""
         date = item.timestamp ?? Date()
-        
+
         if let photos = item.photos?.array as? [Photo] {
             existingPhotos = photos.compactMap { photo in
                 guard let data = PhotoManager.shared.getPhoto(for: photo)?.toJPEGData() else { return nil }
                 return (photo, data)
             }
-            selectedPhotoData = existingPhotos.map(\.data)
+            self.photos.data = existingPhotos.map(\.data)
         }
     }
 
@@ -94,9 +95,9 @@ struct EditItemView: View {
             item.notes = notes.isEmpty ? nil : notes
             item.timestamp = date
 
-            let removed = existingPhotos.filter { !selectedPhotoData.contains($0.data) }.map(\.photo)
+            let removed = existingPhotos.filter { !photos.data.contains($0.data) }.map(\.photo)
             let originalData = Set(existingPhotos.map(\.data))
-            let added = selectedPhotoData.filter { !originalData.contains($0) }
+            let added = photos.data.filter { !originalData.contains($0) }
             try PhotoManager.shared.save(item, adding: added, removing: removed, in: viewContext)
             HapticManager.shared.playSuccess()
             presentationMode.wrappedValue.dismiss()

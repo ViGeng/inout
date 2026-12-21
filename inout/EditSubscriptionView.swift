@@ -1,5 +1,5 @@
-import SwiftUI
 import CoreData
+import SwiftUI
 
 struct EditSubscriptionView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -9,7 +9,7 @@ struct EditSubscriptionView: View {
     @State private var title: String = ""
     @State private var amount: String = ""
     @State private var currency = CurrencyConverter.defaultCurrency
-    @State private var cycleUnit: String = "Month"
+    @State private var cycleUnit: SubscriptionSchedule.Unit? = .month
     @State private var cycleCount: Int = 1
     @State private var startDate: Date = Date()
     @State private var endDate: Date? = nil
@@ -38,18 +38,22 @@ struct EditSubscriptionView: View {
                 Button("OK", role: .cancel) {}
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { presentationMode.wrappedValue.dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { presentationMode.wrappedValue.dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let value = AmountParser.parse(amount) { save(amount: value) }
+                        if let value = AmountParser.parse(amount), let cycleUnit {
+                            save(amount: value, unit: cycleUnit)
+                        }
                     }
-                    .disabled(AmountParser.parse(amount) == nil)
+                    .disabled(cycleUnit == nil || AmountParser.parse(amount) == nil)
                 }
             }
             .onAppear(perform: populate)
         }
         #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 520, minHeight: 550)
+            .frame(minWidth: 480, idealWidth: 520, minHeight: 550)
         #endif
     }
 
@@ -57,7 +61,7 @@ struct EditSubscriptionView: View {
         title = subscription.title ?? ""
         amount = subscription.amount.map { displayAmount($0, currency: nil) } ?? ""
         if let code = subscription.currency, !code.isEmpty { currency = code }
-        cycleUnit = SubscriptionSchedule.Unit(subscription.cycleUnit)?.rawValue ?? "Month"
+        cycleUnit = SubscriptionSchedule.Unit(subscription.cycleUnit) ?? .month
         cycleCount = max(1, Int(subscription.cycleCount))
         startDate = subscription.startDate ?? Date()
         endDate = subscription.endDate
@@ -66,11 +70,11 @@ struct EditSubscriptionView: View {
         type = subscription.type ?? "Outcome"
     }
 
-    private func save(amount: NSDecimalNumber) {
+    private func save(amount: NSDecimalNumber, unit: SubscriptionSchedule.Unit) {
         subscription.title = title.isEmpty ? nil : title
         subscription.amount = amount
         subscription.currency = currency
-        subscription.cycleUnit = cycleUnit
+        subscription.cycleUnit = unit.rawValue
         subscription.cycleCount = Int16(cycleCount)
         subscription.startDate = startDate
         subscription.endDate = endDate

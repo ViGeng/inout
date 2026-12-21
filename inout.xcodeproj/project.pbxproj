@@ -29,6 +29,7 @@
 
 /* Begin PBXFileReference section */
 		ABBB00010000000000000003 /* In_out.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = In_out.xcdatamodel; sourceTree = "<group>"; };
+		ABBB0001000000000000000B /* LegacyCombined.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyCombined.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000004 /* LegacyPhotos.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyPhotos.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000005 /* LegacySubscriptions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacySubscriptions.xcdatamodel; sourceTree = "<group>"; };
 		ABBB00010000000000000006 /* LegacyTransactions.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LegacyTransactions.xcdatamodel; sourceTree = "<group>"; };
@@ -625,6 +626,7 @@
 			isa = XCVersionGroup;
 			children = (
 				ABBB00010000000000000003 /* In_out.xcdatamodel */,
+				ABBB0001000000000000000B /* LegacyCombined.xcdatamodel */,
 				ABBB00010000000000000009 /* LegacyAssets.xcdatamodel */,
 				ABBB0001000000000000000A /* LegacyLedger.xcdatamodel */,
 				ABBB00010000000000000008 /* LegacyRepayments.xcdatamodel */,

@@ -76,6 +76,7 @@ enum SubscriptionManager {
 
         while let date = schedule.next(after: subscription.lastGeneratedDate), date <= now {
             let item = Item(context: context)
+            item.link(to: subscription)
             item.timestamp = date
             item.title = subscription.title
             item.amount = amount

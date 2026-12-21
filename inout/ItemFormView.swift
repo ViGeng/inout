@@ -1,9 +1,7 @@
-import SwiftUI
-import CoreData
 import PhotosUI
+import SwiftUI
 
-// Wrapper to make photo data identifiable for the sheet view
-struct IdentifiableData: Identifiable {
+private struct IdentifiableData: Identifiable {
     let id = UUID()
     let data: Data
 }
@@ -16,13 +14,7 @@ struct ItemFormView: View {
     @Binding var category: String
     @Binding var notes: String
     @Binding var date: Date
-    @Binding var selectedPhotoData: [Data]
-
-    @State private var selectedPhotos: [PhotosPickerItem] = []
-    
-    // State for photo management
-    @State private var photosToDelete = Set<Data>()
-    @State private var photoToView: IdentifiableData? = nil
+    @Binding var photos: TransactionPhotos
 
     var body: some View {
         Form {
@@ -38,68 +30,61 @@ struct ItemFormView: View {
                 }
             }
 
-            Section(header: Text("Photos")) {
-                if PersistenceController.isSampleSession {
-                    Text("Photo attachments are disabled in sample sessions.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    PhotosPicker(selection: $selectedPhotos, maxSelectionCount: 5, matching: .images) {
-                        Label("Add Photos", systemImage: "photo")
-                    }
-                }
-
-                if !selectedPhotoData.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(selectedPhotoData, id: \.self) { data in
-                                if let pimg = PlatformImage.fromData(data) {
-                                    photoThumbnail(data: data, platformImage: pimg)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            PhotoSection(photos: $photos)
         }
         .formStyle(.grouped)
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.inline)
         #endif
-        .onChange(of: selectedPhotos) { newItems in
-            for item in newItems {
-                item.loadTransferable(type: Data.self) { result in
-                    DispatchQueue.main.async {
-                        switch result {
-                        case .success(let data?):
-                            if !selectedPhotoData.contains(data) {
-                                self.selectedPhotoData.append(data)
+    }
+}
+
+struct TransactionPhotos {
+    var data: [Data] = []
+    var pending = 0
+    var loadFailed = false
+}
+
+struct PhotoSection: View {
+    @Binding var photos: TransactionPhotos
+    @State private var selectedPhotos: [PhotosPickerItem] = []
+    @State private var photosToDelete = Set<Data>()
+    @State private var photoToView: IdentifiableData?
+
+    var body: some View {
+        Section("Photos") {
+            if PersistenceController.isSampleSession {
+                Text("Photo attachments are disabled in sample sessions.")
+                    .foregroundStyle(.secondary)
+            } else {
+                PhotosPicker(selection: $selectedPhotos, maxSelectionCount: 5, matching: .images) {
+                    Label("Add Photos", systemImage: "photo")
+                }
+                .disabled(photos.pending > 0)
+                .onChange(of: selectedPhotos, perform: loadPhotos)
+            }
+            if photos.pending > 0 {
+                ProgressView("Loading photos…")
+            }
+            if !photos.data.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(photos.data, id: \.self) { data in
+                            if let image = PlatformImage.fromData(data) {
+                                photoThumbnail(data: data, platformImage: image)
                             }
-                        case .success(nil):
-                            break
-                        case .failure(let error):
-                            print("Error loading photo: \(error)")
                         }
                     }
                 }
             }
-        }
-        .toolbar {
             if !photosToDelete.isEmpty {
-                #if os(iOS)
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Spacer()
-                    Button(action: deleteSelectedPhotos) {
-                        Image(systemName: "trash")
-                    }
+                Button(role: .destructive, action: deleteSelectedPhotos) {
+                    Label("Delete Selected Photos", systemImage: "trash")
                 }
-                #else
-                ToolbarItem {
-                    Button(action: deleteSelectedPhotos) {
-                        Label("Delete Selected Photos", systemImage: "trash")
-                    }
-                }
-                #endif
             }
+        }
+        .alert("Some photos could not be loaded. Please select them again.", isPresented: $photos.loadFailed) {
+            Button("OK", role: .cancel) {}
         }
         .sheet(item: $photoToView) { identifiableData in
             if let pimg = PlatformImage.fromData(identifiableData.data) {
@@ -107,14 +92,29 @@ struct ItemFormView: View {
                     .resizable()
                     .scaledToFit()
                     .ignoresSafeArea()
-                    .onTapGesture {
-                        photoToView = nil // Dismiss on tap
-                    }
+                    .onTapGesture { photoToView = nil }
             }
         }
     }
-    
-    @ViewBuilder
+
+    private func loadPhotos(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        selectedPhotos = []
+        photos.pending += items.count
+        for item in items {
+            item.loadTransferable(type: Data.self) { result in
+                DispatchQueue.main.async {
+                    photos.pending -= 1
+                    guard let data = try? result.get() else {
+                        photos.loadFailed = true
+                        return
+                    }
+                    if !photos.data.contains(data) { photos.data.append(data) }
+                }
+            }
+        }
+    }
+
     private func photoThumbnail(data: Data, platformImage: PlatformImage) -> some View {
         Image(platformImage: platformImage)
             .resizable()
@@ -150,10 +150,10 @@ struct ItemFormView: View {
                 photoToView = IdentifiableData(data: data)
             }
     }
-    
+
     private func deleteSelectedPhotos() {
         withAnimation {
-            selectedPhotoData.removeAll { photosToDelete.contains($0) }
+            photos.data.removeAll { photosToDelete.contains($0) }
             photosToDelete.removeAll()
             HapticManager.shared.playSuccess()
         }

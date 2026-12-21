@@ -1,6 +1,6 @@
 # In-out
 
-Track transactions and holdings on iPhone and Mac.
+In-out tracks transactions and holdings on iPhone, iPad and Mac.
 
 ## Install or update on Mac
 
@@ -19,13 +19,14 @@ Once a release has been added to [ViGeng's Homebrew tap](https://github.com/ViGe
 ## Features
 
 - Choose a category, enter an amount and select the currency on the same row. Notes are optional. Older records keep their titles.
-- **Transactions** records income, expenses and reimbursable payments with a date and optional photos.
-- **Recurring** uses the same fields for repeating income and expenses such as paychecks, rent and subscriptions. Choose a frequency, start date and optional end date.
-- Browse records side by side with their details on Mac. On iPhone, tap a row to see its details.
-- Search both lists by category, amount, type, currency, notes or an existing title. Both `12,50` and `12.50` match the same amount.
+- **Transactions** has three views. **Activity** shows posted transactions, **Outstanding** shows open reimbursable payments and **Schedules** shows repeating plans.
+- The **+** button opens one form. **Repeat** defaults to **Never** in Activity and **Monthly** in Schedules. Outstanding starts a reimbursable payment. Income and expenses can repeat at an interval until an optional end date. Reimbursable payments and entries with photos stay one-time.
+- On Mac and wide iPad windows, the right column shows the selected record or the new transaction form. You can browse other records and return to **Draft** until you save, cancel or close the window. On iPhone and narrow iPad windows, tapping a row opens its details and the same form appears in a sheet when you add a transaction.
+- In Activity, **All sources** lets you filter by **From schedule**, **One-time** or **Unknown**. A repeat icon marks generated transactions. You can open a plan from an entry or choose a linked entry in the plan. Deleting the plan keeps those entries.
+- Search matches the category, amount, type, currency, notes or an existing title. Both `12,50` and `12.50` match the same amount.
 - Delete a row with a swipe on iPhone or its context menu on Mac.
 - Dashboard shows monthly income, expenses and balance. The chart spans six calendar months ending at the latest transaction in the selected summary currency.
-- On Mac, Dashboard uses the same split layout as Transactions and Recurring. Select a month in the sidebar to see its category breakdown below the chart. The latest matching month appears by default, and the chart uses the selected row’s currency.
+- On Mac, Dashboard uses the same split layout as Transactions. Select a month in the sidebar to see its category breakdown below the chart. The latest matching month appears by default, and the chart uses the selected row’s currency.
 - Monthly category breakdowns show spending shares using positive category totals. Credits remain in net expenses.
 - Open **Dashboard → Exchange Rates** to set a manual exchange rate into your local currency. Each transaction uses the latest rate effective on its date. The app falls back to fixed estimates in `CurrencyConverter.swift`, then shows currencies with no rate separately. Rates are device-local preferences and are excluded from CSV and database snapshots.
 - Monthly summaries display whole numbers. Outstanding balances keep their original precision.
@@ -56,6 +57,8 @@ You can search Transactions by the original amount, the remaining balance or the
 ## Local ledger and migration
 
 The app saves one immutable, versioned event for each database save. The event and the current records commit together. Edits and deletions leave earlier values in the local database, including notes. CSV imports record a batch in one event. The ledger records photo references and order. The image files remain separate, and deleting a photo can remove the file.
+
+Each transaction and schedule has its own stable `ledgerID`. A generated transaction also stores the source kind and the source's ledger ID. The `TransactionSource` protocol lets a source link its entries and query them by ID. One save can record a new plan and three due transactions in one event. Only the three transactions affect Dashboard. Earlier entries without a source and CSV imports appear as **Unknown** because CSV does not carry these links.
 
 The first launch after upgrading records the existing rows in one opening event. It cannot recover changes made before the upgrade. Exchange rates remain device preferences.
 
@@ -94,6 +97,8 @@ This work is licensed under a [Creative Commons Attribution-NonCommercial-ShareA
 
 ## Database upgrades
 
+The Transactions update adds two optional fields for source links. Existing transactions keep their IDs. The upgrade leaves their sources unknown, even when a schedule has the same amount and date. To try the update without opening your current database, use [Samples.command](Samples.command).
+
 The app can upgrade databases from earlier releases and from the separate Assets and ledger builds. After upgrading, use this build or a newer compatible version to open the database. Older builds cannot read the combined schema. Before migrating an incompatible SQLite store, it creates and checks a snapshot in `Migration Backups` beside the database. If the store cannot open, the app offers a retry and can export the snapshot when one was created. Snapshots contain private transaction data and photo references. The image files remain in the separate Photos folder. Keep both when making a manual backup.
 
 ## Try the sample data
@@ -106,10 +111,12 @@ Each launch starts a fresh in-memory ledger with 1,000 transactions across six c
 
 ### Check the starting balances and schedules
 
-The [scenario file](inout/Preview%20Content/Scenarios.csv) supplies specific cases alongside generated purchases and recurring entries. Search by title in **Transactions** or **Recurring**.
+The [scenario file](inout/Preview%20Content/Scenarios.csv) supplies specific cases alongside generated purchases and recurring entries. Open **Transactions** and search by title in **Activity** or **Schedules**.
 
 | What can I check? | What should I see? |
 | --- | --- |
+| How do I follow a schedule? | In Schedules, **Museum pass** shows one ended plan. Its three linked transactions total 45 EUR. Each opens the original plan. |
+| How do I check the source filter? | In Activity, **One-time** includes **Lunch at the market**. **From schedule** includes the three **Museum pass** entries. **Unknown** includes the CSV purchases. |
 | How do unusual months look? | The emergency roof repair puts September 2026 in deficit. The insurance payment arrives in October. |
 | What is still outstanding? | Two repayments leave 125 EUR on **Studio deposit**. **Airport shuttle** still has 30 USD outstanding. |
 | How do returns affect spending? | **Raincoat** costs 49 EUR in October after a November refund. **Headphones** costs zero after a full refund. |
@@ -139,7 +146,7 @@ For a performance check, compare the elapsed times in the first and second impor
 
 ## Tests
 
-GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The iPhone UI tests use an in-memory database. They also verify that a newly added holding appears in the portfolio.
+GitHub Actions builds the shared `inout` scheme and runs `inoutTests` on macOS and an iPhone simulator for pull requests and pushes to main. You can also start the workflow manually. The tests cover ledger replay, migration from the preceding combined schema and the transaction filters. UI tests use isolated data to check linked records on iPhone, draft retention on iPad and the side-by-side editor on Mac.
 
 Run the macOS suite locally with a full Xcode installation. If Xcode cannot find a development certificate, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual` for local ad hoc signing.
 

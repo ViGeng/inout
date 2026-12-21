@@ -9,6 +9,7 @@ final class SampleDataTests: XCTestCase {
         XCTAssertNil(session.loadError)
         let items = try session.container.viewContext.fetch(Item.transactionRequest)
         XCTAssertEqual(items.count, 1000)
+        XCTAssertEqual(Set(items.map(\.origin)), Set(TransactionOrigin.allCases))
         XCTAssertEqual(Set(items.compactMap(\.type)), ["Income", "Outcome", "Reimbursable"])
         XCTAssertEqual(Set(items.compactMap(\.currency)), ["EUR", "USD", "GBP", "CNY", "TRY", "JPY"])
         XCTAssertGreaterThanOrEqual(Set(items.compactMap(\.category)).count, 20)
@@ -39,6 +40,7 @@ final class SampleDataTests: XCTestCase {
         XCTAssertEqual(result.duplicates, 0)
         XCTAssertEqual(result.skipped, 0)
         let restored = try target.fetch(Item.transactionRequest)
+        XCTAssertTrue(restored.allSatisfy { $0.origin == .unknown && $0.sourceLedgerID == nil })
         XCTAssertEqual(Item.outstandingTotals(restored), Item.outstandingTotals(items))
         XCTAssertEqual(MonthlySummary.group(restored, target: "EUR").map(\.balance), summaries.map(\.balance))
     }
@@ -81,7 +83,10 @@ final class SampleDataTests: XCTestCase {
         try SubscriptionManager.generateTransactions(in: context)
         let transactions = try context.fetch(Item.transactionRequest)
         XCTAssertEqual(transactions.count, 1000)
-        let fees = transactions.filter { $0.title == "Museum pass" }
+        let plans = try context.fetch(Subscription.fetchRequest())
+        let passID = try XCTUnwrap(plans.first { $0.title == "Museum pass" }?.ledgerID)
+        let fees = transactions.filter { $0.sourceLedgerID == passID }
+        XCTAssertTrue(fees.allSatisfy { $0.origin == .schedule && $0.title == "Museum pass" })
         XCTAssertEqual(fees.compactMap(\.amount), [15, 15, 15])
         let calendar = Calendar(identifier: .gregorian)
         XCTAssertEqual(fees.compactMap(\.timestamp).map { calendar.component(.day, from: $0) }, [31, 29, 31])

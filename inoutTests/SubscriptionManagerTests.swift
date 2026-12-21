@@ -37,7 +37,68 @@ final class SubscriptionManagerTests: XCTestCase {
         XCTAssertEqual(items.compactMap { $0.timestamp }.sorted(),
                        [date(2024, 1, 31), date(2024, 2, 29), date(2024, 3, 31)])
         XCTAssertTrue(items.allSatisfy { $0.amount == plan.amount && $0.currency == "EUR" && $0.type == "Outcome" })
+        let sourceID = try XCTUnwrap(plan.ledgerID)
+        XCTAssertTrue(items.allSatisfy { $0.origin == .schedule && $0.sourceLedgerID == sourceID })
         XCTAssertEqual(plan.lastGeneratedDate, date(2024, 3, 31))
+    }
+
+    func testBackfillAndPlanShareOneSaveAndRetainTheirOwnIdentities() throws {
+        let context = PersistenceController(inMemory: true).container.ledgerContext
+        let plan = subscription(in: context)
+        let cutoff = date(2024, 3, 31)
+        SubscriptionManager.generateTransactions(for: plan, now: cutoff)
+        let planID = try XCTUnwrap(plan.ledgerID)
+        try context.save()
+        XCTAssertEqual(plan.ledgerID, planID)
+        let items = try context.fetch(Item.transactionRequest)
+        let ids = Set(items.compactMap(\.ledgerID))
+        XCTAssertEqual(ids.count, 3)
+        XCTAssertFalse(ids.contains(planID))
+        XCTAssertTrue(items.allSatisfy { $0.sourceLedgerID == planID })
+        XCTAssertEqual(try context.count(for: LedgerEvent.events()), 1)
+
+        try context.rebuildProjections()
+        try SubscriptionManager.generateTransactions(in: context, now: cutoff)
+        let restored = try context.fetch(Item.transactionRequest)
+        XCTAssertEqual(restored.count, 3)
+        XCTAssertEqual(Set(restored.compactMap(\.ledgerID)), ids)
+        XCTAssertTrue(restored.allSatisfy { $0.origin == .schedule && $0.sourceLedgerID == planID })
+        XCTAssertEqual(try context.count(for: LedgerEvent.events()), 1)
+    }
+
+    func testDeletingSourcePreservesProvenanceAcrossReplay() throws {
+        let context = PersistenceController(inMemory: true).container.ledgerContext
+        let plan = subscription(in: context)
+        let manual = Item(context: context)
+        manual.markOneTime()
+        manual.title = plan.title
+        manual.amount = plan.amount
+        manual.timestamp = plan.startDate
+        try SubscriptionManager.generateTransactions(in: context, now: date(2024, 1, 31))
+        let sourceID = try XCTUnwrap(plan.ledgerID)
+        context.delete(plan)
+        try context.save()
+        try context.rebuildProjections()
+        XCTAssertEqual(try context.count(for: Subscription.fetchRequest()), 0)
+        let items = try context.fetch(Item.transactionRequest)
+        XCTAssertEqual(items.count, 2)
+        let generated = try XCTUnwrap(items.first { $0.origin == .schedule })
+        let oneTime = try XCTUnwrap(items.first { $0.origin == .oneTime })
+        XCTAssertEqual(generated.sourceLedgerID, sourceID)
+        XCTAssertNil(oneTime.sourceLedgerID)
+    }
+
+    func testSourceQueryRequiresAnIDAndSeparatesIdenticalPlans() throws {
+        let context = PersistenceController(inMemory: true).container.ledgerContext
+        let first = subscription(in: context)
+        let second = subscription(in: context)
+        Item(context: context).markOneTime()
+        XCTAssertTrue(try context.fetch(Item.transactions(from: first)).isEmpty)
+
+        try SubscriptionManager.generateTransactions(in: context, now: date(2024, 2, 29))
+        let items = try context.fetch(Item.transactions(from: first))
+        XCTAssertEqual(items.compactMap(\.timestamp), [date(2024, 2, 29), date(2024, 1, 31)])
+        XCTAssertTrue(items.allSatisfy { $0.sourceLedgerID == first.ledgerID && $0.sourceLedgerID != second.ledgerID })
     }
 
     func testAnnualRenewalReturnsToLeapDayAfterThreeShorterYears() throws {

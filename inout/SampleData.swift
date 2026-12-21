@@ -5,6 +5,15 @@ enum SampleData {
     static func seed(in context: NSManagedObjectContext) throws {
         try Category.seedDefaults(in: context)
         try seedHoldings(in: context)
+        // Include a known manual entry alongside schedules and imports with no source metadata.
+        let purchase = Item(context: context)
+        purchase.markOneTime()
+        purchase.type = "Outcome"
+        purchase.currency = "EUR"
+        purchase.amount = NSDecimalNumber(string: "12.50")
+        purchase.category = "Groceries"
+        purchase.notes = "Lunch at the market"
+        purchase.timestamp = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12))
         try seedSchedules(in: context)
         guard let url = Bundle.main.url(forResource: "Scenarios", withExtension: "csv") else {
             throw CocoaError(.fileNoSuchFile)

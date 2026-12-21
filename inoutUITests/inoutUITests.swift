@@ -1,4 +1,7 @@
 import XCTest
+#if os(iOS)
+import UIKit
+#endif
 
 extension XCUIApplication {
     @MainActor
@@ -14,7 +17,43 @@ final class inoutUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    #if os(iOS)
+    #if os(macOS)
+    @MainActor
+    func testMacSampleEditorStaysBesideList() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-inoutSamples", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"]
+        app.launch()
+        let window = app.windows.firstMatch
+        let count = window.staticTexts["sample.count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 8))
+        XCTAssertEqual(count.value as? String ?? count.label, "1,000 transactions")
+
+        for name in ["Transactions", "Schedules", "transaction.add"] {
+            let control = window.descendants(matching: .any)[name].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 5), "Missing \(name)")
+            control.click()
+        }
+
+        let amount = window.textFields["entry.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        XCTAssertFalse(window.sheets.firstMatch.exists)
+        let search = window.searchFields.firstMatch
+        XCTAssertTrue(search.isHittable)
+        XCTAssertGreaterThan(amount.frame.minX, search.frame.maxX)
+        amount.click()
+        amount.typeText("9.99")
+        XCTAssertTrue(window.buttons["Save"].isHittable)
+
+        let attachment = XCTAttachment(screenshot: window.screenshot())
+        attachment.name = "Transactions Editor"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        window.buttons["Cancel"].click()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(count.value as? String ?? count.label, "1,000 transactions")
+    }
+    #elseif os(iOS)
     @MainActor
     private func tap(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(element)")
@@ -82,6 +121,12 @@ final class inoutUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Groceries"), row.label)
         XCTAssertTrue(row.label.contains("12 USD"), row.label)
+        tap(app.buttons["transaction.origin"])
+        tap(app.buttons["From schedule"])
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        tap(app.buttons["transaction.origin"])
+        tap(app.buttons["One-time"])
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         tap(app.tabBars.buttons["Dashboard"])
         XCTAssertTrue(app.staticTexts["Monthly cash flow"].waitForExistence(timeout: 5))
         let month = app.buttons["dashboard.month"]
@@ -147,12 +192,37 @@ final class inoutUITests: XCTestCase {
     }
 
     @MainActor
+    func testWidePadKeepsTheDraftBesideTheList() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let app = XCUIApplication.isolated()
+        app.launch()
+        tap(app.buttons["Transactions"].firstMatch)
+        let schedules = app.segmentedControls.buttons["Schedules"]
+        tap(schedules)
+        tap(app.buttons["transaction.add"])
+        let amount = app.textFields["entry.amount"]
+        tap(amount)
+        amount.typeText("19")
+        XCTAssertTrue(schedules.isHittable)
+        XCTAssertGreaterThan(amount.frame.minX, schedules.frame.maxX)
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+        tap(app.segmentedControls.buttons["Activity"])
+        tap(app.buttons["transaction.draft"])
+        XCTAssertTrue(amount.waitForExistence(timeout: 4))
+        XCTAssertEqual(amount.value as? String, "19")
+        tap(app.buttons["Cancel"])
+        XCTAssertFalse(app.buttons["transaction.draft"].exists)
+    }
+
+    @MainActor
     func testRecurringExpensesAndIncomeGenerateOnce() {
         let app = XCUIApplication.isolated()
         app.launch()
-        tap(app.tabBars.buttons["Recurring"])
-        XCTAssertTrue(app.staticTexts["No recurring transactions yet"].waitForExistence(timeout: 5))
-        tap(app.buttons["recurring.add"])
+        tap(app.tabBars.buttons["Transactions"])
+        XCTAssertFalse(app.tabBars.buttons["Recurring"].exists)
+        tap(app.segmentedControls.buttons["Schedules"])
+        XCTAssertTrue(app.staticTexts["No schedules yet"].waitForExistence(timeout: 5))
+        tap(app.buttons["transaction.add"])
         XCTAssertFalse(app.textFields["entry.title"].exists)
         tap(app.buttons["entry.category"])
         tap(app.buttons["Entertainment"])
@@ -161,16 +231,21 @@ final class inoutUITests: XCTestCase {
         notes.typeText("Streaming")
         saveAmount(app, amount: "9")
 
-        tap(app.buttons["recurring.add"])
+        tap(app.segmentedControls.buttons["Activity"])
+        tap(app.buttons["transaction.add"])
         tap(app.segmentedControls.buttons["Income"])
         tap(app.buttons["entry.category"])
         tap(app.buttons["Salary"])
+        tap(app.buttons["entry.repeat"])
+        tap(app.buttons["Monthly"])
         saveAmount(app, amount: "3500")
         let salaries = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Salary"))
         XCTAssertTrue(salaries.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(salaries.firstMatch.label.contains("Monthly"), salaries.firstMatch.label)
 
-        tap(app.tabBars.buttons["Transactions"])
+        tap(app.segmentedControls.buttons["Activity"])
+        tap(app.buttons["transaction.origin"])
+        tap(app.buttons["From schedule"])
         let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Streaming"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(rows.count, 1)
@@ -184,6 +259,11 @@ final class inoutUITests: XCTestCase {
         search.typeText("Dinner")
         tap(app.buttons["Clear Search"])
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+
+        tap(rows.firstMatch)
+        tap(app.buttons["transaction.schedule"])
+        tap(app.buttons["schedule.transaction"])
+        XCTAssertTrue(app.buttons["transaction.schedule"].waitForExistence(timeout: 5))
     }
     #endif
 

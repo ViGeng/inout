@@ -13,6 +13,8 @@
     </entity>
     <entity name="Item" representedClassName="Item" syncable="YES" codeGenerationType="class">
         <attribute name="ledgerID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="sourceKind" optional="YES" attributeType="String"/>
+        <attribute name="sourceLedgerID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="amount" optional="YES" attributeType="Decimal" defaultValueString="0.0"/>
         <attribute name="timestamp" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="title" optional="YES" attributeType="String"/>

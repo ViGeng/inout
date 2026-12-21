@@ -13,14 +13,9 @@ struct ContentView: View {
                     Label("Dashboard", systemImage: "chart.pie")
                 }
 
-            TransactionListView()
+            TransactionsView()
                 .tabItem {
                     Label("Transactions", systemImage: "list.bullet")
-                }
-
-            SubscriptionListView()
-                .tabItem {
-                    Label("Recurring", systemImage: "repeat")
                 }
 
             AssetsView()
@@ -32,8 +27,8 @@ struct ContentView: View {
         .frame(minWidth: 800, minHeight: 510)
         .environment(\.sidebarLimit, sidebarLimit)
         .onGeometryChange(for: CGFloat.self) { proxy in
-            // The four tabs and the trailing toolbar button need room beside the sidebar.
-            min(520, max(264, proxy.size.width - 536))
+            // Leave room for the editor even when the sidebar is dragged wider.
+            min(520, max(300, proxy.size.width - 500))
         } action: { limit in
             sidebarLimit = limit
         }

@@ -17,8 +17,13 @@ final class DashboardLayoutTests: XCTestCase {
         }
 
         func tabs() throws -> NSSegmentedControl {
+            // The toolbar is above the transaction filters, which also have three segments.
             let controls = views(root).compactMap { $0 as? NSSegmentedControl }
-            return try XCTUnwrap(controls.first { $0.segmentCount == 4 })
+                .filter { $0.segmentCount == 3 && !$0.isHiddenOrHasHiddenAncestor }
+            let topmost = controls.max {
+                $0.convert($0.bounds, to: nil).midY < $1.convert($1.bounds, to: nil).midY
+            }
+            return try XCTUnwrap(topmost)
         }
 
         func searchFrame() throws -> NSRect {
@@ -31,7 +36,7 @@ final class DashboardLayoutTests: XCTestCase {
         let fieldFrame = try searchFrame()
         XCTAssertLessThan(fieldFrame.midX, window.frame.width / 2)
 
-        for index in [1, 2, 3, 0] {
+        for index in [1, 2, 0] {
             let control = try tabs()
             control.selectedSegment = index
             XCTAssertTrue(control.sendAction(control.action, to: control.target))

@@ -23,7 +23,7 @@ struct SearchableSidebar<Content: View>: View {
                 SampleNotice()
             }
         }
-        .navigationSplitViewColumnWidth(min: 264, ideal: min(350, sidebarLimit), max: sidebarLimit)
+        .navigationSplitViewColumnWidth(min: 300, ideal: min(350, sidebarLimit), max: sidebarLimit)
     }
 }
 

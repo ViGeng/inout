@@ -63,6 +63,7 @@ private struct Changes: Codable {
         for (key, attribute) in object.entity.attributesByName where key != "ledgerID" {
             guard let value = object.value(forKey: key) else { continue }
             switch (attribute.attributeType, value) {
+            case (.UUIDAttributeType, let id as UUID): record.fields[key] = .text(id.uuidString)
             case (.stringAttributeType, let text as String): record.fields[key] = .text(text)
             case (.decimalAttributeType, let number as NSDecimalNumber):
                 record.fields[key] = .amount(number.stringValue)
@@ -146,7 +147,7 @@ final class LedgerContext: NSManagedObjectContext, @unchecked Sendable {
             guard !rows.union(removed).contains(where: { $0 is LedgerEvent }) else { throw LedgerError.immutable }
             for row in insertedObjects where !row.isDeleted {
                 guard row.entity.attributesByName["ledgerID"] != nil else { throw LedgerError.invalid }
-                row.setValue(UUID(), forKey: "ledgerID")
+                if row.value(forKey: "ledgerID") == nil { row.setValue(UUID(), forKey: "ledgerID") }
             }
             for row in updatedObjects where row.changedValues()["ledgerID"] != nil {
                 if row.committedValues(forKeys: ["ledgerID"])["ledgerID"] is UUID { throw LedgerError.immutable }
@@ -210,6 +211,9 @@ extension LedgerContext {
                 for (key, attribute) in row.entity.attributesByName where key != "ledgerID" {
                     switch (attribute.attributeType, record.fields[key]) {
                     case (_, nil) where attribute.isOptional: row.setValue(nil, forKey: key)
+                    case (.UUIDAttributeType, .text(let text)):
+                        guard let id = UUID(uuidString: text) else { throw LedgerError.invalid }
+                        row.setValue(id, forKey: key)
                     case (.stringAttributeType, .text(let text)): row.setValue(text, forKey: key)
                     case (.dateAttributeType, .date(let date)): row.setValue(date, forKey: key)
                     case (.integer16AttributeType, .count(let count)): row.setValue(count, forKey: key)

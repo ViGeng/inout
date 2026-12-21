@@ -6,7 +6,7 @@ struct MigrationTests {
     @MainActor
     @Test(arguments: [
         "LegacyTransactions", "LegacyPhotos", "LegacySubscriptions", "LegacyRecurringIncome",
-        "LegacyRepayments", "LegacyAssets", "LegacyLedger"
+        "LegacyRepayments", "LegacyAssets", "LegacyLedger", "LegacyCombined",
     ])
     func upgradePreservesRecordsAndBackup(_ version: String) throws {
         let directory = try #require(Bundle.main.url(forResource: "inout", withExtension: "momd"))
@@ -78,6 +78,8 @@ struct MigrationTests {
         reader.reset()
         let items = try reader.fetch(NSFetchRequest<Item>(entityName: "Item"))
         #expect(items.count == 1)
+        #expect(items.first?.origin == .unknown)
+        #expect(items.first?.sourceLedgerID == nil)
         if let existingID { #expect(items.first?.ledgerID == existingID) }
         if hasAssets {
             let balance = try #require(reader.fetch(NSFetchRequest<Valuation>(entityName: "Valuation")).first)

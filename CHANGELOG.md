@@ -61,3 +61,15 @@ The Mac suite passed 50 tests, and the iPhone simulator passed 49. Both passed s
 The plan was to make the dashboard useful immediately and keep the sample notice clear of the search field. The starting ledger now has 105 income entries, 868 expenses and 27 reimbursable payments. It includes 11 recurring schedules and six currencies. The optional stress import adds 10,000 rows. Mac windows reserve space for all four tabs and show the live count at the bottom of the sidebar.
 
 The Mac suite passed 52 tests, and the iPhone simulator passed 51. Each passed seven migration cases. The iPhone UI test verified the count before import, after import and after relaunch. The Mac layout test switched tabs at 800 points, and the sample window was checked in dark and light appearances. Swift lint passed on the changed lines.
+
+## 2026-12-21 01:35 CET | Transactions and schedules share one editor
+
+The plan was to use the detail column for new entries on wide screens and preserve the same form on compact devices. Transactions now contains Activity, Outstanding and Schedules. A draft survives selection changes. The repeat setting controls whether saving creates a single entry or a plan with its due entries.
+
+Generated entries link to their source by kind and ledger ID. The links survive replay and retain their IDs after a plan is deleted. CSV imports and earlier records with no source remain unclassified. The model bundle includes the preceding combined schema for migration. The sample ledger shows all three source filters and keeps the original count of 1,000 transactions.
+
+The iPhone simulator passed 62 tests and both targeted UI tests. The wide iPad simulator passed its draft test. The Mac automation service timed out, so an isolated host ran all 63 XCTest cases successfully, including the window layout checks. AppKit still reports a table delegate reentrancy warning when the sample list first appears in the window test. Swift formatting checks passed on changed lines in 25 files. The standalone Mac sample passed signature verification and launched with its own bundle identifier.
+
+## 2026-12-21 02:04 CET | Integration of the Transactions update
+
+The plan was to bring the reviewed two-column layout into local `main` by fast-forwarding from `dd02515`. Both checkouts shared that base. I verified the existing test reports and reran the formatting checks. The archived Core Data model matches the previous schema with class generation disabled.
