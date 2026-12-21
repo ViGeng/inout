@@ -27,7 +27,7 @@ def api(endpoint, *, body=None, binary=False):
 
 def verified_digest(tag, archive):
     release = api(f"{SOURCE}/releases/tags/{tag}")
-    commit = api(f"{SOURCE}/commits/tags/{tag}")["sha"]
+    commit = api(f"{SOURCE}/commits/refs/tags/{tag}")["sha"]
     marker = f"<!-- inout-release-commit: {commit} -->"
     if (release["draft"] or release["prerelease"] or release["tag_name"] != tag
             or marker not in (release["body"] or "").splitlines()):

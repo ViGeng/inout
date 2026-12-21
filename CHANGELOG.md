@@ -79,3 +79,9 @@ The plan was to bring the reviewed two-column layout into local `main` by fast-f
 The plan was to release the combined transaction editor and sample sessions for Mac and keep the iPhone app on the same source revision. The app now reports version 1.1.0 and build 2. Source archives omit temporary exports and Xcode user settings. Tagged builds prepare a draft so the maintainer can inspect the exact ZIP before publishing it. The tap updater now uses the maintainer’s personal Git identity.
 
 The versioned build passed 64 tests on macOS and 62 on the iPhone simulator, including Swift Testing. The first simulator was busy before tests could start, so the iOS suite ran on a second simulator. The draft workflow and Homebrew updater passed offline tests for repeat runs and invalid checksums. The development build installed earlier on two iPhones still reports 1.0.
+
+## 2026-12-21 02:32 CET | Release tag verification
+
+The plan was to finish publishing the tested build without moving v1.1.0. GitHub rejected the draft job’s shortened tag reference after both platform suites and the cask checks passed. The workflow and tap updater now resolve the full reference under `refs/tags/`.
+
+The public release uses the original CI archive from commit `1534597`. The reviewed draft, public ZIP and Homebrew cask match SHA-256 `b993ea9507fbcb143954b73d67198a9710b03045673f48d7f39e2210c4d74e62`. The two architecture signatures passed verification. The local and GitHub source archives contained the same 109 files.

@@ -137,7 +137,7 @@ jobs:
             if (files[1].data.toString() !== checksum) throw Error('The ZIP checksum is incorrect.')
 
             async function checkTag() {
-              const { data } = await api.getCommit({ ...repo, ref: 'tags/' + tag })
+              const { data } = await api.getCommit({ ...repo, ref: 'refs/tags/' + tag })
               if (data.sha !== context.sha) throw Error('The release tag moved.')
             }
             await checkTag()
