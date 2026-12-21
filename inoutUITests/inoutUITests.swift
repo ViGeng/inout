@@ -28,7 +28,7 @@ final class inoutUITests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 8))
         XCTAssertEqual(count.value as? String ?? count.label, "1,000 transactions")
 
-        for name in ["Transactions", "Schedules", "transaction.add"] {
+        for name in ["Schedules", "transaction.add"] {
             let control = window.descendants(matching: .any)[name].firstMatch
             XCTAssertTrue(control.waitForExistence(timeout: 5), "Missing \(name)")
             control.click()
@@ -70,6 +70,98 @@ final class inoutUITests: XCTestCase {
     }
 
     @MainActor
+    private func capture(_ app: XCUIApplication, named name: String) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    @MainActor
+    func testExpenseCanBeMarkedReimbursableAfterSaving() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = XCUIApplication.isolated()
+        app.launch()
+        tap(app.buttons["transaction.add"])
+        let flag = app.switches["entry.reimbursable"].firstMatch
+        // SwiftUI exposes the whole row as a switch, but only the trailing control responds to taps.
+        var control: XCUICoordinate { flag.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)) }
+        let expense = app.segmentedControls.buttons["Expense"]
+        XCTAssertTrue(flag.waitForExistence(timeout: 5))
+        XCTAssertTrue(expense.isSelected)
+        XCTAssertFalse(app.segmentedControls.buttons["Reimbursable"].exists)
+        XCTAssertEqual(flag.value as? String, "0")
+        tap(app.segmentedControls.buttons["Income"])
+        XCTAssertTrue(flag.waitForNonExistence(timeout: 5))
+        tap(expense)
+        tap(app.buttons["entry.category"])
+        tap(app.buttons["Transport"])
+        saveAmount(app, amount: "40")
+
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Transport'"))
+        tap(rows.firstMatch)
+        let action = app.buttons["repayment.add"]
+        XCTAssertEqual(action.label, "Record Refund")
+        tap(app.buttons["Edit"])
+        XCTAssertTrue(flag.waitForExistence(timeout: 5))
+        control.tap()
+        XCTAssertEqual(flag.value as? String, "1")
+        XCTAssertTrue(expense.isSelected)
+        capture(app, named: "Reimbursable expense")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(flag.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(action.label, "Record Repayment")
+        XCTAssertTrue(app.staticTexts["Expense"].exists)
+        tap(app.navigationBars.buttons.firstMatch)
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("Outstanding"))
+        tap(app.segmentedControls.buttons["Outstanding"])
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        tap(app.buttons["transaction.add"])
+        XCTAssertTrue(flag.waitForExistence(timeout: 5))
+        XCTAssertTrue(expense.isSelected)
+        XCTAssertEqual(flag.value as? String, "1")
+        XCTAssertFalse(app.buttons["entry.repeat"].isEnabled)
+        control.tap()
+        XCTAssertEqual(flag.value as? String, "0")
+        XCTAssertTrue(app.buttons["entry.repeat"].isEnabled)
+    }
+
+    @MainActor
+    func testPhoneSearchGroupsResultsAcrossTheLedger() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("This test requires the search tab.") }
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = XCUIApplication()
+        app.launchArguments = ["-inoutSamples", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"]
+        app.launch()
+        let search = app.tabBars.buttons["Search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.tabBars.buttons["Transactions"].isSelected)
+        XCTAssertGreaterThan(search.frame.midX, app.tabBars.buttons["Assets"].frame.midX)
+        XCTAssertGreaterThan(search.frame.midY, app.frame.height * 0.8)
+        XCTAssertFalse(app.searchFields.firstMatch.exists)
+        capture(app, named: "Transactions on launch")
+        tap(search)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("EUR")
+        let firstGroup = app.staticTexts["search.group.Transactions"]
+        XCTAssertTrue(firstGroup.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(app.staticTexts["sample.banner"].frame.maxY, firstGroup.frame.minY)
+        capture(app, named: "Search results")
+        for group in ["Transactions", "Schedules", "Months", "Assets"] {
+            let header = app.staticTexts["search.group.\(group)"]
+            if !header.exists || !header.isHittable { app.swipeUp() }
+            XCTAssertTrue(header.waitForExistence(timeout: 5), "The \(group) section is missing.")
+        }
+        let bank = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sample bank'")).firstMatch
+        capture(app, named: "Search by currency")
+        tap(bank)
+        XCTAssertTrue(app.buttons["assets.addHolding"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testSampleImportResetsOnRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = ["-inoutSamples", "-AppleLanguages", "(en)", "-AppleLocale", "en_IE"]
@@ -77,7 +169,6 @@ final class inoutUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["sample.banner"].waitForExistence(timeout: 8))
         let count = app.staticTexts["sample.count"]
         XCTAssertEqual(count.label, "1,000 transactions")
-        tap(app.tabBars.buttons["Transactions"])
         tap(app.buttons["Import and Export"])
         tap(app.buttons["Household"])
         let alert = app.alerts["Import Complete"]
@@ -94,7 +185,6 @@ final class inoutUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["sample.banner"].waitForExistence(timeout: 8))
         XCTAssertEqual(count.label, "1,000 transactions")
-        tap(app.tabBars.buttons["Transactions"])
         tap(app.segmentedControls.buttons["Outstanding"])
         XCTAssertFalse(deposit.exists)
     }
@@ -104,9 +194,8 @@ final class inoutUITests: XCTestCase {
         let app = XCUIApplication.isolated()
         app.launch()
         let empty = app.staticTexts["Add a transaction to see monthly trends."]
-        XCTAssertTrue(empty.waitForExistence(timeout: 8))
-        tap(app.tabBars.buttons["Transactions"])
         XCTAssertTrue(app.staticTexts["No transactions yet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Transactions"].isSelected)
         tap(app.buttons["transaction.add"])
         tap(app.buttons["Save"])
         tap(app.alerts["Save Error"].buttons["OK"])
@@ -143,6 +232,8 @@ final class inoutUITests: XCTestCase {
         XCTAssertTrue(category.label.contains("100.0%"), category.label)
         app.terminate()
         app.launch()
+        XCTAssertTrue(app.staticTexts["No transactions yet"].waitForExistence(timeout: 8))
+        tap(app.tabBars.buttons["Dashboard"])
         XCTAssertTrue(empty.waitForExistence(timeout: 8))
     }
 
@@ -176,7 +267,6 @@ final class inoutUITests: XCTestCase {
     func testIncomeWithCurrencyAndNoNotes() {
         let app = XCUIApplication.isolated()
         app.launch()
-        tap(app.tabBars.buttons["Transactions"])
         tap(app.buttons["transaction.add"])
         tap(app.segmentedControls.buttons["Income"])
         XCTAssertFalse(app.textFields["entry.title"].exists)
@@ -196,7 +286,6 @@ final class inoutUITests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         let app = XCUIApplication.isolated()
         app.launch()
-        tap(app.buttons["Transactions"].firstMatch)
         let schedules = app.segmentedControls.buttons["Schedules"]
         tap(schedules)
         tap(app.buttons["transaction.add"])
@@ -218,11 +307,12 @@ final class inoutUITests: XCTestCase {
     func testRecurringExpensesAndIncomeGenerateOnce() {
         let app = XCUIApplication.isolated()
         app.launch()
-        tap(app.tabBars.buttons["Transactions"])
         XCTAssertFalse(app.tabBars.buttons["Recurring"].exists)
         tap(app.segmentedControls.buttons["Schedules"])
         XCTAssertTrue(app.staticTexts["No schedules yet"].waitForExistence(timeout: 5))
         tap(app.buttons["transaction.add"])
+        XCTAssertTrue(app.textFields["entry.amount"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["entry.reimbursable"].firstMatch.exists)
         XCTAssertFalse(app.textFields["entry.title"].exists)
         tap(app.buttons["entry.category"])
         tap(app.buttons["Entertainment"])
@@ -255,9 +345,15 @@ final class inoutUITests: XCTestCase {
         XCTAssertTrue(salaries.firstMatch.label.contains("+3500 USD"), salaries.firstMatch.label)
 
         let search = app.searchFields.firstMatch
-        tap(search)
-        search.typeText("Dinner")
-        tap(app.buttons["Clear Search"])
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
+            tap(app.tabBars.buttons["Search"])
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.typeText("Streaming")
+        } else {
+            tap(search)
+            search.typeText("Dinner")
+            tap(app.buttons["Clear Search"])
+        }
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
 
         tap(rows.firstMatch)

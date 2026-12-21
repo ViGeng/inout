@@ -85,3 +85,11 @@ The versioned build passed 64 tests on macOS and 62 on the iPhone simulator, inc
 The plan was to finish publishing the tested build without moving v1.1.0. GitHub rejected the draft job’s shortened tag reference after both platform suites and the cask checks passed. The workflow and tap updater now resolve the full reference under `refs/tags/`.
 
 The public release uses the original CI archive from commit `1534597`. The reviewed draft, public ZIP and Homebrew cask match SHA-256 `b993ea9507fbcb143954b73d67198a9710b03045673f48d7f39e2210c4d74e62`. The two architecture signatures passed verification. The local and GitHub source archives contained the same 109 files.
+
+## 2026-12-21 02:41 CET | Reimbursable expenses and iPhone search
+
+The plan was to simplify entry, open Transactions at launch and make the whole ledger searchable from the iPhone tab bar. A one-time expense now has a Reimbursable switch that also works when editing an existing record. Outstanding turns it on by default. The stored types, CSV format and repayment history remain compatible.
+
+The original tab order stays in place. On iPhones running iOS 26 or later, the search button opens grouped results across the ledger. Monthly results use the same rates as Dashboard. Other layouts keep their local search fields.
+
+The Mac suite passed 68 tests. The iPhone simulator passed the unit suite and four targeted interface tests across separate runs. The iPad simulator passed its draft retention test. A screenshot exposed an overlap between the sample notice and the first search group. The notice now has its own row, and the new layout check passed. Swift lint passed on the changed lines in 21 files.

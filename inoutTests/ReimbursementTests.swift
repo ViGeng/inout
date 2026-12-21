@@ -90,6 +90,9 @@ final class ReimbursementTests: XCTestCase {
         try context.save()
         XCTAssertEqual(purchase.repaymentStatus, .partiallyRefunded)
         XCTAssertEqual(purchase.amount, 100)
+        XCTAssertThrowsError(
+            try Item.validatePayment(
+                type: Item.reimbursableType, amount: 100, currency: "EUR", date: start, editing: purchase))
         XCTAssertFalse(purchase.isOutstanding)
         XCTAssertTrue(Item.outstandingTotals([purchase]).isEmpty)
         let months = MonthlySummary.group([purchase], target: "EUR")
@@ -137,6 +140,7 @@ final class ReimbursementTests: XCTestCase {
         XCTAssertThrowsError(try item.addRepayment(amount: 1, date: start - day))
         XCTAssertThrowsError(try validate(49))
         XCTAssertThrowsError(try validate(60, type: "Income"))
+        XCTAssertThrowsError(try validate(60, type: "Outcome"))
         XCTAssertThrowsError(try validate(60, currency: "USD"))
         XCTAssertThrowsError(try validate(60, date: start + 2 * day))
         XCTAssertNoThrow(try validate(60))

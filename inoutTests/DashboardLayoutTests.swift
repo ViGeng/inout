@@ -32,11 +32,13 @@ final class DashboardLayoutTests: XCTestCase {
         }
 
         let initial = try tabs()
+        XCTAssertEqual(initial.selectedSegment, 1)
+        XCTAssertEqual(initial.label(forSegment: initial.selectedSegment), "Transactions")
         let tabFrame = initial.convert(initial.bounds, to: nil)
         let fieldFrame = try searchFrame()
         XCTAssertLessThan(fieldFrame.midX, window.frame.width / 2)
 
-        for index in [1, 2, 0] {
+        for index in [0, 2, 1] {
             let control = try tabs()
             control.selectedSegment = index
             XCTAssertTrue(control.sendAction(control.action, to: control.target))

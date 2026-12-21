@@ -10,8 +10,7 @@ struct DashboardView: View {
     @State private var selectedMonth: MonthlySummary.ID?
     #endif
 
-    @AppStorage(ExchangeRateHistory.storageKey) private var savedRates = Data()
-    @State private var sampleRates = Data()
+    @Binding var rateData: Data
     @State private var showingRates = false
 
     private var currencies: [String] {
@@ -19,26 +18,10 @@ struct DashboardView: View {
         return Set(CurrencyConverter.supportedCurrencies + imported).filter { !$0.isEmpty }.sorted()
     }
 
-    private func filteredSummaries(_ all: [MonthlySummary]) -> [MonthlySummary] {
-        guard !searchText.isEmpty else { return all }
-        return all.filter { summary in
-            let values = [
-                monthYearFormatter.string(from: summary.month),
-                String(Calendar.current.component(.year, from: summary.month)),
-                summary.currency,
-                decimalFormatter.string(from: summary.income) ?? "",
-                decimalFormatter.string(from: summary.expenses) ?? "",
-                decimalFormatter.string(from: summary.balance) ?? "",
-            ]
-            return values.contains { $0.localizedCaseInsensitiveContains(searchText) }
-        }
-    }
-
     var body: some View {
-        let rateData = PersistenceController.isSampleSession ? $sampleRates : $savedRates
-        let history = try? ExchangeRateHistory(data: rateData.wrappedValue)
+        let history = try? ExchangeRateHistory(data: rateData)
         let summaries = MonthlySummary.group(items, history: history ?? ExchangeRateHistory())
-        let visible = filteredSummaries(summaries)
+        let visible = summaries.filter(RecordSearch(searchText).matches)
         let outstanding = Item.outstandingTotals(items)
         Group {
             #if os(macOS)
@@ -88,13 +71,13 @@ struct DashboardView: View {
                     }
                 }
                 .navigationTitle("Dashboard")
-                .searchable(text: $searchText, prompt: "Search months")
+                .pageSearch(text: $searchText, prompt: "Search months")
                 .toolbar { ratesButton }
             }
             #endif
         }
         .sheet(isPresented: $showingRates) {
-            ExchangeRatesView(data: rateData, currencies: currencies)
+            ExchangeRatesView(data: $rateData, currencies: currencies)
         }
     }
 
@@ -162,8 +145,9 @@ struct DashboardView: View {
     }
 }
 
-private struct MonthlySummaryRow: View {
+struct MonthlySummaryRow: View {
     let summary: MonthlySummary
+    var showsYear = false
 
     private func amount(_ value: NSDecimalNumber) -> String {
         "\(decimalFormatter.string(from: value) ?? "0") \(summary.currency)"
@@ -172,7 +156,11 @@ private struct MonthlySummaryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
-                Text(summary.month, formatter: monthYearFormatter).font(.headline)
+                if showsYear {
+                    Text(summary.month, format: .dateTime.month(.wide).year()).font(.headline)
+                } else {
+                    Text(summary.month, formatter: monthYearFormatter).font(.headline)
+                }
                 Spacer()
                 Text(amount(summary.balance)).font(.headline)
                     .foregroundStyle(summary.balance.doubleValue < 0 ? Color.red : Color.primary)

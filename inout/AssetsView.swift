@@ -20,12 +20,7 @@ struct AssetsView: View {
     @State private var deleteFailed = false
 
     private var visible: [AssetAccount] {
-        let query = RecordSearch(search)
-        return accounts.filter { account in
-            if query.matches(nil, fields: account.name) { return true }
-            let holdings = account.holdings?.allObjects as? [Holding] ?? []
-            return holdings.contains { query.matches(nil, fields: $0.name, $0.category, $0.currency) }
-        }
+        accounts.filter(RecordSearch(search).matches)
     }
 
     var body: some View {
@@ -57,7 +52,7 @@ struct AssetsView: View {
                         accountRows
                     }
                     .navigationTitle("Assets")
-                    .searchable(text: $search, prompt: "Search accounts and holdings")
+                    .pageSearch(text: $search, prompt: "Search accounts and holdings")
                     .toolbar { addAccountButton }
                 }
             #endif

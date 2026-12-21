@@ -43,7 +43,6 @@ final class TransactionWindowTests: XCTestCase {
             XCTAssertTrue(control.sendAction(control.action, to: control.target))
         }
 
-        try await select("Transactions", at: 1)
         try await select("Schedules", at: 2)
         let table = try await waitFor {
             views(root).compactMap { $0 as? NSTableView }.first { $0.numberOfRows == 11 && $0.selectedRow == 0 }

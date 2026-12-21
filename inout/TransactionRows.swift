@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TransactionRow: View {
     @ObservedObject var item: Item
+    var showsDate = false
 
     var body: some View {
         let title = item.title.nonblank(or: "")
@@ -40,7 +41,7 @@ struct TransactionRow: View {
                         .font(.caption).monospacedDigit().strikethrough()
                         .foregroundStyle(.secondary)
                 }
-                Text(item.timestamp ?? Date(), style: .time)
+                Text(item.timestamp ?? Date(), style: showsDate ? .date : .time)
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

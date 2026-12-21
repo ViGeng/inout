@@ -10,7 +10,7 @@ struct EditItemView: View {
     @State private var title: String = ""
     @State private var amountString: String = ""
     @State private var currency = CurrencyConverter.defaultCurrency
-    @State private var type: String = ""
+    @State private var type = "Outcome"
     @State private var category: String = ""
     @State private var notes: String = ""
     @State private var date: Date = Date()
@@ -31,7 +31,8 @@ struct EditItemView: View {
                 category: $category,
                 notes: $notes,
                 date: $date,
-                photos: $photos
+                photos: $photos,
+                hasRepayments: (item.repayments?.count ?? 0) > 0
             )
             .navigationTitle("Edit Transaction")
             .toolbar {

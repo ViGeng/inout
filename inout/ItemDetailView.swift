@@ -41,7 +41,7 @@ struct ItemDetailView: View {
                     GridRow {
                         Text("Type")
                             .foregroundStyle(.secondary)
-                        Text(item.type == "Outcome" ? "Expense" : item.type ?? "N/A")
+                        Text(item.displayType)
                     }
                     GridRow {
                         Text("Date")

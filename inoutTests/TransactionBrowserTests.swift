@@ -4,6 +4,27 @@ import XCTest
 @testable import `inout`
 
 final class TransactionBrowserTests: XCTestCase {
+    func testExpenseSearchIncludesReimbursableExpenses() throws {
+        let context = PersistenceController(inMemory: true).container.ledgerContext
+        let expense = Item(context: context)
+        expense.type = "Outcome"
+        let trip = Item(context: context)
+        trip.type = Item.reimbursableType
+        trip.amount = 40
+        let income = Item(context: context)
+        income.type = "Income"
+        let items = [expense, trip, income]
+
+        var browser = TransactionBrowser()
+        browser.search = "expense"
+        XCTAssertEqual(browser.transactions(in: items), [expense, trip])
+        browser.search = "reimbursable"
+        XCTAssertEqual(browser.transactions(in: items), [trip])
+        browser.switchTo(.outstanding)
+        browser.search = "expense"
+        XCTAssertEqual(browser.transactions(in: items), [trip])
+    }
+
     func testSwitchingScopeAndViewingRecordsPreservesOneDraft() throws {
         var browser = TransactionBrowser()
         browser.switchTo(.schedules)

@@ -22,7 +22,7 @@ enum PaymentError: LocalizedError {
         case .lockedTerms:
             return "Remove the recorded refunds or repayments before changing the transaction type or currency."
         case .unavailable:
-            return "Only positive expenses and reimbursable payments can receive money back."
+            return "Only expenses greater than zero can receive a refund or repayment."
         }
     }
 }
@@ -39,6 +39,11 @@ extension Item {
 
     static func categoryType(for type: String) -> String {
         type == reimbursableType ? "Outcome" : type
+    }
+
+    var displayType: String {
+        let categoryType = Self.categoryType(for: type ?? "Outcome")
+        return categoryType == "Outcome" ? "Expense" : categoryType
     }
 
     var isReimbursable: Bool { type == Self.reimbursableType }

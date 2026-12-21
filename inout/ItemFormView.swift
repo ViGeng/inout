@@ -15,18 +15,21 @@ struct ItemFormView: View {
     @Binding var notes: String
     @Binding var date: Date
     @Binding var photos: TransactionPhotos
+    let hasRepayments: Bool
 
     var body: some View {
         Form {
             Section {
                 EntryFields(
                     existingTitle: existingTitle, amount: $amount, currency: $currency,
-                    type: $type, category: $category, notes: $notes, allowsReimbursement: true)
+                    type: $type, category: $category, notes: $notes,
+                    allowsReimbursement: true, hasRepayments: hasRepayments)
                 DatePicker("Date", selection: $date)
-                if type == Item.reimbursableType {
-                    Text("Track money you expect back. The payment and repayments stay out of income and expenses.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            } footer: {
+                if hasRepayments {
+                    Text("Recorded refunds or repayments lock the type, currency and reimbursement setting.")
+                } else if type == Item.reimbursableType {
+                    Text("This expense and its repayments stay out of monthly totals.")
                 }
             }
 

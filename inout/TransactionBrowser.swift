@@ -81,23 +81,12 @@ struct TransactionBrowser {
             } else if let origin, origin != item.origin {
                 return false
             }
-            if query.text.isEmpty { return true }
-            return query.matches(
-                item.amount, fields: item.title, item.category.nonblank(or: "Uncategorized"), item.notes,
-                item.currency, item.type, item.type == "Outcome" ? "Expense" : nil,
-                item.repaymentStatus?.rawValue
-            ) || query.matches(item.remainingAmount)
+            return query.matches(item)
         }
     }
 
     func plans(in schedules: some Sequence<Subscription>) -> [Subscription] {
         guard scope == .schedules else { return [] }
-        let query = RecordSearch(search)
-        return schedules.filter {
-            query.matches(
-                $0.amount, fields: $0.title, $0.category.nonblank(or: "Uncategorized"), $0.notes,
-                $0.currency, $0.cycleUnit, $0.type, $0.type == "Outcome" ? "Expense" : nil
-            )
-        }
+        return schedules.filter(RecordSearch(search).matches)
     }
 }

@@ -58,7 +58,7 @@ struct TransactionsView: View {
                 NavigationStack(path: $browser.path) {
                     sidebar(transactions, plans, current: nil)
                         #if os(iOS)
-                            .searchable(text: $browser.search, placement: .navigationBarDrawer(displayMode: .always))
+                            .pageSearch(text: $browser.search, placement: .navigationBarDrawer(displayMode: .always))
                         #endif
                         .navigationDestination(for: NSManagedObjectID.self) { detail($0) }
                 }
@@ -114,20 +114,8 @@ struct TransactionsView: View {
         }
     }
 
-    @ViewBuilder private func detail(_ id: NSManagedObjectID) -> some View {
-        // A repayment can remove the open transaction from Outstanding.
-        if let record = try? viewContext.existingObject(with: id), !record.isDeleted {
-            if let item = record as? Item {
-                ItemDetailView(item: item, schedule: source(of: item)) { browser.follow($0, split: split) }
-            } else if let schedule = record as? Subscription {
-                SubscriptionDetailView(subscription: schedule) { browser.follow($0, split: split) }
-            }
-        }
-    }
-
-    private func source(of item: Item) -> Subscription? {
-        guard item.origin == .schedule, let id = item.sourceLedgerID else { return nil }
-        return schedules.first { $0.ledgerID == id }
+    private func detail(_ id: NSManagedObjectID) -> some View {
+        TransactionDestination(id: id, schedules: schedules) { browser.follow($0, split: split) }
     }
 
     private func sidebar(_ transactions: [Item], _ plans: [Subscription], current: NSManagedObjectID?) -> some View {
@@ -300,5 +288,27 @@ struct TransactionsView: View {
         do {
             try viewContext.saveWithHaptics()
         } catch { deletionError = error.localizedDescription }
+    }
+}
+
+struct TransactionDestination: View {
+    @Environment(\.managedObjectContext) private var context
+    let id: NSManagedObjectID
+    let schedules: FetchedResults<Subscription>
+    let follow: (NSManagedObject) -> Void
+
+    var body: some View {
+        if let record = try? context.existingObject(with: id), !record.isDeleted {
+            if let item = record as? Item {
+                ItemDetailView(item: item, schedule: source(of: item), showSchedule: follow)
+            } else if let schedule = record as? Subscription {
+                SubscriptionDetailView(subscription: schedule, showTransaction: follow)
+            }
+        }
+    }
+
+    private func source(of item: Item) -> Subscription? {
+        guard item.origin == .schedule, let id = item.sourceLedgerID else { return nil }
+        return schedules.first { $0.ledgerID == id }
     }
 }

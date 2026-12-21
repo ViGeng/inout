@@ -19,11 +19,12 @@ You can install In-out from [ViGeng's Homebrew tap](https://github.com/ViGeng/ho
 ## Features
 
 - Choose a category, enter an amount and select the currency on the same row. Notes are optional. Older records keep their titles.
-- **Transactions** has three views. **Activity** shows posted transactions, **Outstanding** shows open reimbursable payments and **Schedules** shows repeating plans.
-- The **+** button opens one form. **Repeat** defaults to **Never** in Activity and **Monthly** in Schedules. Outstanding starts a reimbursable payment. Income and expenses can repeat at an interval until an optional end date. Reimbursable payments and entries with photos stay one-time.
+- In-out opens on **Transactions**. **Activity** shows posted transactions, **Outstanding** shows reimbursable expenses with a balance and **Schedules** shows repeating plans.
+- The **+** button lets you choose **Income** or **Expense**. **Repeat** defaults to **Never** in Activity and **Monthly** in Schedules. Income and expenses can repeat until an optional end date. Reimbursable expenses and entries with photos stay one-time.
 - On Mac and wide iPad windows, the right column shows the selected record or the new transaction form. You can browse other records and return to **Draft** until you save, cancel or close the window. On iPhone and narrow iPad windows, tapping a row opens its details and the same form appears in a sheet when you add a transaction.
 - In Activity, **All sources** lets you filter by **From schedule**, **One-time** or **Unknown**. A repeat icon marks generated transactions. You can open a plan from an entry or choose a linked entry in the plan. Deleting the plan keeps those entries.
-- Search matches the category, amount, type, currency, notes or an existing title. Both `12,50` and `12.50` match the same amount.
+- On iPhones running iOS 26 or later, the magnifying glass beside the tabs searches the whole ledger. The results appear in groups. Each group shows up to three matches until you choose **Show all**. Your current transaction filters stay in place when you return to the tab.
+- On Mac, iPad and earlier iPhones, search filters the current view. Transaction searches accept either `12,50` or `12.50` for the same amount.
 - Delete a row with a swipe on iPhone or its context menu on Mac.
 - Dashboard shows monthly income, expenses and balance. The chart spans six calendar months ending at the latest transaction in the selected summary currency.
 - On Mac, Dashboard uses the same split layout as Transactions. Select a month in the sidebar to see its category breakdown below the chart. The latest matching month appears by default, and the chart uses the selected row’s currency.
@@ -46,7 +47,9 @@ The account and portfolio views carry each holding's last value forward and show
 
 ## Refunds and reimbursements
 
-For a rental deposit or a ticket that your employer will repay, choose **Reimbursable** when adding or editing a transaction. Open the transaction and choose **Record Repayment** as money comes back. **Outstanding** in Transactions filters the open payments, and Dashboard shows the remaining totals by currency. Neither the advance nor its repayment counts toward personal income or spending.
+For a rental deposit or a ticket that your employer will repay, choose **Expense** and turn on **Reimbursable**. The switch starts off in **Activity** and on in **Outstanding**. You can also open a saved expense and choose **Edit** to change the switch without creating another transaction. The original category stays in place. Once you record a refund or repayment, the app locks the switch, type and currency.
+
+Choose **Record Repayment** on the expense as money comes back. **Outstanding** shows expenses that still have a balance. Dashboard shows the remaining totals by currency and excludes both the expense and its repayments from monthly income and spending. A search for **Expense** includes reimbursable expenses. A search for **Reimbursable** finds them even after settlement.
 
 For a purchase you return, open the original expense and choose **Record Refund**. A partial refund leaves the net expense in the original month and category, using the exchange rate on the purchase date. A full refund brings the expense to zero. The transaction and its photos remain available.
 
@@ -111,7 +114,7 @@ Each launch starts a fresh in-memory ledger with 1,000 transactions across six c
 
 ### Check the starting balances and schedules
 
-The [scenario file](inout/Preview%20Content/Scenarios.csv) supplies specific cases alongside generated purchases and recurring entries. Open **Transactions** and search by title in **Activity** or **Schedules**.
+The [scenario file](inout/Preview%20Content/Scenarios.csv) supplies specific cases alongside generated purchases and recurring entries. On iPhones running iOS 26 or later, tap the magnifying glass and enter `EUR`. You will see matching transactions and schedules, followed by monthly summaries and assets. The **Sample bank** result includes its matching holdings. On other devices, open **Transactions** and search by title in **Activity** or **Schedules**.
 
 | What can I check? | What should I see? |
 | --- | --- |

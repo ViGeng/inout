@@ -9,13 +9,21 @@ struct EntryFields: View {
     @Binding var category: String
     @Binding var notes: String
     var allowsReimbursement = false
+    var hasRepayments = false
+
+    private var reimbursable: Binding<Bool> {
+        Binding(
+            get: { type == Item.reimbursableType },
+            set: { type = $0 ? Item.reimbursableType : "Outcome" })
+    }
 
     var body: some View {
-        TransactionTypePicker(type: $type, category: $category, allowsReimbursement: allowsReimbursement)
+        TransactionTypePicker(type: $type, category: $category)
+            .disabled(hasRepayments)
         CategoryPicker(type: Item.categoryType(for: type), category: $category)
             .pickerStyle(.menu)
             .accessibilityIdentifier("entry.category")
-        TransactionAmountRow(amount: $amount, currency: $currency)
+        TransactionAmountRow(amount: $amount, currency: $currency, currencyLocked: hasRepayments)
         if let existingTitle {
             TextField("Title", text: existingTitle)
                 .accessibilityIdentifier("entry.title")
@@ -23,12 +31,18 @@ struct EntryFields: View {
         TextField("Notes", text: $notes, axis: .vertical)
             .lineLimit(1...4)
             .accessibilityIdentifier("entry.notes")
+        if allowsReimbursement && Item.categoryType(for: type) == "Outcome" {
+            Toggle("Reimbursable", isOn: reimbursable)
+                .disabled(hasRepayments)
+                .accessibilityIdentifier("entry.reimbursable")
+        }
     }
 }
 
 private struct TransactionAmountRow: View {
     @Binding var amount: String
     @Binding var currency: String
+    let currencyLocked: Bool
 
     private var placeholder: String {
         0.formatted(.number.precision(.fractionLength(2)))
@@ -54,6 +68,7 @@ private struct TransactionAmountRow: View {
             .labelsHidden()
             .pickerStyle(.menu)
             .fixedSize()
+            .disabled(currencyLocked)
             .accessibilityIdentifier("entry.currency")
         }
     }

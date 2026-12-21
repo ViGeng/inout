@@ -22,7 +22,7 @@ final class TransactionDraft: ObservableObject, Identifiable {
 
     var repeatRestriction: String? {
         if type == Item.reimbursableType {
-            return "Reimbursable payments are recorded individually. They stay out of income and expenses."
+            return "Reimbursable expenses cannot repeat. They stay out of monthly totals."
         }
         if photos.pending > 0 || !photos.data.isEmpty {
             return "Remove the attached photos to repeat this transaction."
