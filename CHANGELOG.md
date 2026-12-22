@@ -93,3 +93,11 @@ The plan was to simplify entry, open Transactions at launch and make the whole l
 The original tab order stays in place. On iPhones running iOS 26 or later, the search button opens grouped results across the ledger. Monthly results use the same rates as Dashboard. Other layouts keep their local search fields.
 
 The Mac suite passed 68 tests. The iPhone simulator passed the unit suite and four targeted interface tests across separate runs. The iPad simulator passed its draft retention test. A screenshot exposed an overlap between the sample notice and the first search group. The notice now has its own row, and the new layout check passed. Swift lint passed on the changed lines in 21 files.
+
+## 2026-12-22 04:11 CET | Local monthly spending and window verification
+
+The plan was to share the dashboard's arithmetic with a read-only query for one calendar month. The Core Data adapter limits the purchase dates and preloads their refunds. The value calculation uses the supplied calendar and local rates. The result contains only the month, time zone and net totals by currency.
+
+The baseline Mac window test also missed toolbar clicks when its application was inactive. The test now sends both mouse events directly to its sample window. It still checks that the editor opens beside the schedules table without a sheet.
+
+The focused window test passed four times. All 70 Mac unit tests passed, including the new month boundary, refund and output checks. The Swift changes passed formatting checks.

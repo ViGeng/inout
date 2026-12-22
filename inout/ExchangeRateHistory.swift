@@ -19,9 +19,12 @@ struct ExchangeRateHistory: Codable {
         if !data.isEmpty { self = try JSONDecoder().decode(Self.self, from: data) }
     }
 
-    mutating func set(_ rate: Decimal, from source: String, to target: String, starting date: Date) {
+    mutating func set(
+        _ rate: Decimal, from source: String, to target: String, starting date: Date,
+        calendar: Calendar = .current
+    ) {
         guard rate > 0, !rate.isNaN, source != target else { return }
-        let day = Calendar.current.startOfDay(for: date)
+        let day = calendar.startOfDay(for: date)
         entries.removeAll { $0.source == source && $0.target == target && $0.effectiveDate == day }
         entries.append(Entry(id: UUID(), source: source, target: target, effectiveDate: day, rate: rate))
         entries.sort { $0.effectiveDate > $1.effectiveDate }
