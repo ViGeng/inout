@@ -101,3 +101,9 @@ The plan was to share the dashboard's arithmetic with a read-only query for one 
 The baseline Mac window test also missed toolbar clicks when its application was inactive. The test now sends both mouse events directly to its sample window. It still checks that the editor opens beside the schedules table without a sheet.
 
 The focused window test passed four times. All 70 Mac unit tests passed, including the new month boundary, refund and output checks. The Swift changes passed formatting checks.
+
+## 2026-12-22 04:13 CET | Reviewable transaction input and iPhone Shortcuts
+
+The plan was to accept a transaction from another client without bypassing the editor. The shared input prepares optional fields using local currency and category choices. New Expense and New Income open a one-time draft. Requests wait behind existing sheets and drafts. Canceling does not create an item or ledger event.
+
+The combined changes passed 74 Mac tests and 76 iPhone simulator tests. The simulator tests called both intents and verified presentation before and after the app had a window. The build contained both shortcut actions. A physical device and invocation through Siri or the system Shortcuts app remain unverified.

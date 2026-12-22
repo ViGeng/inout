@@ -4,19 +4,28 @@ import SwiftUI
 /// The browser owns this draft so that resizing or changing the selection keeps uncommitted input.
 final class TransactionDraft: ObservableObject, Identifiable {
     let id = UUID()
-    @Published var amount = ""
-    @Published var currency = CurrencyConverter.defaultCurrency
+    @Published var amount: String
+    @Published var currency: String
     @Published var type: String
-    @Published var category = ""
-    @Published var notes = ""
+    @Published var category: String
+    @Published var notes: String
     @Published var date = Date()
     @Published var cycleUnit: SubscriptionSchedule.Unit?
     @Published var cycleCount = 1
     @Published var endDate: Date?
     @Published var photos = TransactionPhotos()
 
-    init(repeating: Bool = false, reimbursable: Bool = false) {
-        type = reimbursable ? Item.reimbursableType : "Outcome"
+    init(repeating: Bool = false, reimbursable: Bool = false, prepared: TransactionInput.Prepared? = nil) {
+        let fields =
+            prepared
+            ?? TransactionInput(kind: .expense).prepare(
+                currencies: CurrencyConverter.supportedCurrencies, defaultCurrency: CurrencyConverter.defaultCurrency,
+                categoryNames: [])
+        amount = fields.amount
+        currency = fields.currency
+        category = fields.category
+        notes = fields.note
+        type = reimbursable ? Item.reimbursableType : fields.kind.rawValue
         cycleUnit = repeating && !reimbursable ? .month : nil
     }
 
@@ -34,6 +43,7 @@ final class TransactionDraft: ObservableObject, Identifiable {
         guard let value = AmountParser.parse(amount) else {
             throw ValidationError("Please ensure the amount is a valid number.")
         }
+        guard !currency.isEmpty else { throw ValidationError("Please select a currency.") }
         guard photos.pending == 0 else { throw ValidationError("Please wait for the photos to load.") }
         try Item.validatePayment(type: type, amount: value, currency: currency, date: date)
 
