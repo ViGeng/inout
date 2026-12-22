@@ -61,6 +61,7 @@ private struct TransactionAmountRow: View {
                 #endif
                 .accessibilityIdentifier("entry.amount")
             Picker("Currency", selection: $currency) {
+                if currency.isEmpty { Text("Choose").tag("") }
                 ForEach(CurrencyConverter.options(including: currency), id: \.self) { code in
                     Text(Self.currencyLabel(code)).tag(code)
                 }

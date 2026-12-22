@@ -27,9 +27,15 @@ struct TransactionBrowser {
     private(set) var draft: TransactionDraft?
     private(set) var composing = false
 
-    mutating func add() {
+    mutating func add(_ prepared: TransactionInput.Prepared? = nil) {
         if draft == nil {
-            draft = TransactionDraft(repeating: scope == .schedules, reimbursable: scope == .outstanding)
+            if prepared != nil {
+                switchTo(.activity)
+                origin = nil
+                search = ""
+            }
+            draft = TransactionDraft(
+                repeating: scope == .schedules, reimbursable: scope == .outstanding, prepared: prepared)
         }
         composing = true
     }

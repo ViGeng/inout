@@ -37,6 +37,19 @@ You can install In-out from [ViGeng's Homebrew tap](https://github.com/ViGeng/ho
   - Refundable deposits and advances use the type `Reimbursable`. When any transaction has money returned, the export adds a final `repayments` column. Each entry pairs a date with an amount in the original currency, as in `2026-02-01=30|2026-02-10=70`. The importer accepts both formats and skips a whole row if its repayment history is invalid.
   - Import Settings controls duplicate detection across saved transactions and earlier rows. By default, amount, title, type and currency must match within one minute. Turn all checks off to retain repeated rows.
 
+## Start a transaction from Shortcuts
+
+On iPhone or iPad, open Shortcuts and add **New Expense** or **New Income** from In-out. Both actions open a one-time transaction in the existing editor. Leave all fields empty to start a blank form with the default currency. For example, a shortcut can pass `3.50` as the amount, `EUR` as the currency and `Coffee` as the category.
+
+- The amount accepts a decimal point or comma. An invalid amount stays blank until you correct it.
+- An omitted currency uses the local default. An unsupported currency requires you to choose one.
+- A category matches a unique existing name for that transaction type. An unknown or ambiguous name stays unselected.
+- The editor keeps the supplied note and lets you change it.
+
+Check the draft and tap **Save** to record it. Canceling leaves the ledger unchanged. If a draft is already open, finish it first. Additional requests wait in memory and are lost if the app quits. The foreground window removes each request from the queue only when the matching editor appears.
+
+The editor and the [App Intents adapter](inout/TransactionIntents.swift) use the same [transaction input](inout/TransactionInput.swift). A new input adapter can prepare the same fields using local options. Preparation never creates a category or writes a transaction. The app keeps the existing local save path. It does not expose the ledger over the network.
+
 ## Assets
 
 Open **Assets** and add an account for a bank, brokerage or exchange. Select the account and choose **Add Holding**. Enter the holding's name, category and currency. Record its total value on the selected date. The app does not fetch prices.

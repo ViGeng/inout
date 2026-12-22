@@ -14,8 +14,13 @@ struct TransactionsView: View {
     @State private var deletionError: String?
 
     #if os(iOS)
+        @ObservedObject private var inbox = TransactionInbox.shared
         @Environment(\.horizontalSizeClass) private var sizeClass
         @State private var fitsColumns = true
+        private var shortcutWaiting: Bool {
+            !inbox.pending.isEmpty && !browser.composing && !importing && receivingPayment == nil
+                && deletionError == nil
+        }
         private var split: Bool {
             UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular && fitsColumns
         }
@@ -65,6 +70,11 @@ struct TransactionsView: View {
             }
         }
         #if os(iOS)
+            .modifier(
+                TransactionPresentation(waiting: shortcutWaiting) {
+                    inbox.presentNext(in: &browser, context: viewContext)
+                }
+            )
             .onGeometryChange(for: Bool.self) {
                 $0.size.width >= 700
             } action: {
@@ -111,6 +121,9 @@ struct TransactionsView: View {
                 browser.reveal(record)
             }
             .id(draft.id)
+            #if os(iOS)
+                .onAppear { inbox.didPresent(draft) }
+            #endif
         }
     }
 

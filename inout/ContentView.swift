@@ -6,6 +6,10 @@ struct ContentView: View {
         case dashboard, transactions, assets, search
     }
 
+    #if os(iOS)
+    @ObservedObject private var inbox = TransactionInbox.shared
+    #endif
+
     @State private var selectedTab: AppTab = .transactions
     @State private var search = ""
     @AppStorage(ExchangeRateHistory.storageKey) private var savedRates = Data()
@@ -31,15 +35,23 @@ struct ContentView: View {
                 sidebarLimit = limit
             }
         #else
-        if PersistenceController.isSampleSession {
-            VStack(spacing: 0) {
-                SampleNotice().background(.background)
-                Divider()
+        Group {
+            if PersistenceController.isSampleSession {
+                VStack(spacing: 0) {
+                    SampleNotice().background(.background)
+                    Divider()
+                    tabs
+                }
+            } else {
                 tabs
             }
-        } else {
-            tabs
         }
+        #if os(iOS)
+        .modifier(
+            TransactionPresentation(waiting: selectedTab != .transactions && !inbox.pending.isEmpty) {
+                selectedTab = .transactions
+            })
+        #endif
         #endif
     }
 
