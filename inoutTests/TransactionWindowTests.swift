@@ -56,7 +56,8 @@ final class TransactionWindowTests: XCTestCase {
             let event = NSEvent.mouseEvent(
                 with: type, location: center, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
-            NSApp.postEvent(try XCTUnwrap(event), atStart: false)
+            // The test window can receive clicks directly even when the host app is inactive.
+            window.sendEvent(try XCTUnwrap(event))
         }
         let editor = try await waitFor {
             views(root).compactMap { $0 as? NSTextField }.first { $0.isEditable && !($0 is NSSearchField) }

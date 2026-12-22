@@ -57,6 +57,19 @@ Both actions are also available from the transaction’s context menu. The form 
 
 You can search Transactions by the original amount, the remaining balance or the status shown on the row.
 
+## Query monthly spending locally
+
+The dashboard and the [monthly spending query](inout/MonthlySpending.swift) share the same transaction arithmetic. A native caller provides its managed object context and the ledger's local rate history. The caller also chooses the target currency and time zone.
+
+```swift
+let query = MonthlySpendingQuery(context: context, target: "EUR", history: history)
+let report = try query.summary(containing: date, timeZone: timeZone)
+```
+
+The [Core Data adapter](inout/CoreDataMonthlySpending.swift) fetches purchases in the requested calendar month. The interval ends just before the next month starts. A later refund reduces the original purchase using its original rate. Reimbursable advances and income are excluded. Amounts without a conversion rate stay in the original currency.
+
+The result contains the month start, time zone identifier and net expenses by currency. An empty month returns an empty dictionary. The query has no network endpoint and does not give a chat client access to the ledger. A future remote adapter will need an explicit permission decision before it can return a financial summary.
+
 ## Local ledger and migration
 
 The app saves one immutable, versioned event for each database save. The event and the current records commit together. Edits and deletions leave earlier values in the local database, including notes. CSV imports record a batch in one event. The ledger records photo references and order. The image files remain separate, and deleting a photo can remove the file.
