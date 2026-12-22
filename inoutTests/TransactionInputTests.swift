@@ -103,10 +103,17 @@ final class TransactionIntentTests: XCTestCase {
         browser.cancel()
         inbox.presentNext(in: &browser, context: context)
         let first = try XCTUnwrap(browser.draft)
+        XCTAssertEqual(inbox.pending, [input])
+        inbox.didPresent(manual)
+        XCTAssertEqual(inbox.pending, [input])
+        inbox.didPresent(first)
+        XCTAssertTrue(inbox.pending.isEmpty)
         XCTAssertEqual(first.type, "Income")
         XCTAssertEqual(first.currency, "EUR")
         XCTAssertEqual(first.category, "")
         inbox.enqueue(input)
+        inbox.didPresent(first)
+        XCTAssertEqual(inbox.pending, [input])
         inbox.enqueue(.init(kind: .expense))
         inbox.presentNext(in: &browser, context: context)
         XCTAssertTrue(browser.draft === first)
@@ -115,14 +122,32 @@ final class TransactionIntentTests: XCTestCase {
         inbox.presentNext(in: &browser, context: context)
         XCTAssertFalse(browser.draft === first)
         XCTAssertEqual(browser.draft?.amount, "12.30")
+        inbox.didPresent(try XCTUnwrap(browser.draft))
         browser.cancel()
         inbox.presentNext(in: &browser, context: context)
         XCTAssertEqual(browser.draft?.type, "Outcome")
+        inbox.didPresent(try XCTUnwrap(browser.draft))
         XCTAssertTrue(inbox.pending.isEmpty)
         browser.cancel()
         XCTAssertFalse(context.hasChanges)
         XCTAssertEqual(try context.count(for: Category.fetchRequest()), 0)
         XCTAssertEqual(try context.count(for: LedgerEvent.events()), 0)
+    }
+
+    func testAWindowThatDisappearsBeforePresentationCannotConsumeTheRequest() throws {
+        let context = PersistenceController(inMemory: true).container.viewContext
+        let inbox = TransactionInbox()
+        let input = TransactionInput(kind: .expense, amount: "12")
+        inbox.enqueue(input)
+        var old = TransactionBrowser()
+        inbox.presentNext(in: &old, context: context)
+        var current = TransactionBrowser()
+        inbox.presentNext(in: &current, context: context)
+        inbox.didPresent(try XCTUnwrap(old.draft))
+        XCTAssertEqual(inbox.pending, [input])
+        inbox.didPresent(try XCTUnwrap(current.draft))
+        XCTAssertTrue(inbox.pending.isEmpty)
+        XCTAssertFalse(context.hasChanges)
     }
 
     func testCategoryMatchingUsesTheSelectedKindAndOnlyReadsExistingNames() async throws {
@@ -134,6 +159,7 @@ final class TransactionIntentTests: XCTestCase {
             inbox.enqueue(.init(kind: kind, category: "salary"))
             inbox.presentNext(in: &browser, context: context)
             XCTAssertEqual(browser.draft?.category, kind == .income ? "Salary" : "")
+            inbox.didPresent(try XCTUnwrap(browser.draft))
             browser.cancel()
         }
         XCTAssertFalse(context.hasChanges)

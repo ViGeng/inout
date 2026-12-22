@@ -4,29 +4,49 @@ import Combine
 import CoreData
 import SwiftUI
 
-/// A shortcut can arrive while a different tab is editing a record or showing a file picker.
+// A detached tab can outlive its window. Only the visible window may present a shortcut.
+private struct WindowAnchor: UIViewRepresentable {
+    final class Reference {
+        weak var view: UIView?
+    }
+
+    let reference: Reference
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        reference.view = view
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
 struct TransactionPresentation: ViewModifier {
     @Environment(\.scenePhase) private var phase
+    @State private var anchor = WindowAnchor.Reference()
     let waiting: Bool
     let present: @MainActor () -> Void
 
     func body(content: Content) -> some View {
         let ready = waiting && phase == .active
-        content.task(id: ready) { @MainActor in
-            guard ready else { return }
-            while !Task.isCancelled {
-                let scene = UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive }
-                if let root = (scene as? UIWindowScene)?.keyWindow?.rootViewController,
-                    root.presentedViewController == nil
-                {
-                    present()
-                    return
+        content.background(WindowAnchor(reference: anchor).frame(width: 0, height: 0))
+            .task(id: ready) { @MainActor in
+                guard ready else { return }
+                while !Task.isCancelled {
+                    if let view = anchor.view, let window = view.window, window.isKeyWindow,
+                        window.windowScene?.activationState == .foregroundActive,
+                        let root = window.rootViewController, let rootView = root.viewIfLoaded,
+                        view.isDescendant(of: rootView), root.presentedViewController == nil
+                    {
+                        present()
+                        return
+                    }
+                    do {
+                        try await Task.sleep(for: .milliseconds(200))
+                    } catch { return }
                 }
-                do {
-                    try await Task.sleep(for: .milliseconds(200))
-                } catch { return }
             }
-        }
     }
 }
 
@@ -35,6 +55,8 @@ struct TransactionPresentation: ViewModifier {
 final class TransactionInbox: ObservableObject {
     static let shared = TransactionInbox()
     @Published private(set) var pending: [TransactionInput] = []
+
+    private var offeredDraft: UUID?
 
     func enqueue(_ input: TransactionInput) {
         pending.append(input)
@@ -53,6 +75,13 @@ final class TransactionInbox: ObservableObject {
             currencies: CurrencyConverter.supportedCurrencies, defaultCurrency: CurrencyConverter.defaultCurrency,
             categoryNames: names)
         browser.add(prepared)
+        offeredDraft = browser.draft?.id
+    }
+
+    // Only the matching editor can acknowledge this request, even if it appears twice.
+    func didPresent(_ draft: TransactionDraft) {
+        guard offeredDraft == draft.id else { return }
+        offeredDraft = nil
         pending.removeFirst()
     }
 }

@@ -46,7 +46,7 @@ On iPhone or iPad, open Shortcuts and add **New Expense** or **New Income** from
 - A category matches a unique existing name for that transaction type. An unknown or ambiguous name stays unselected.
 - The editor keeps the supplied note and lets you change it.
 
-Check the draft and tap **Save** to record it. Canceling leaves the ledger unchanged. If a draft is already open, finish it first. Additional requests wait in memory and are lost if the app quits.
+Check the draft and tap **Save** to record it. Canceling leaves the ledger unchanged. If a draft is already open, finish it first. Additional requests wait in memory and are lost if the app quits. The foreground window removes each request from the queue only when the matching editor appears.
 
 The editor and the [App Intents adapter](inout/TransactionIntents.swift) use the same [transaction input](inout/TransactionInput.swift). A new input adapter can prepare the same fields using local options. Preparation never creates a category or writes a transaction. The app keeps the existing local save path. It does not expose the ledger over the network.
 

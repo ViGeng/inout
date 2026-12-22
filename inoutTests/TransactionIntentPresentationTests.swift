@@ -16,9 +16,14 @@ final class TransactionIntentPresentationTests: XCTestCase {
 
     private func checkPresentation(whileShowingSheet: Bool) async throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = try XCTUnwrap(scene.keyWindow)
-        let original = window.rootViewController
+        let scene = try XCTUnwrap(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive && $0.keyWindow != nil })
+        let original = try XCTUnwrap(scene.keyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.makeKeyAndVisible()
+        XCTAssertTrue(window.isKeyWindow)
         let store = PersistenceController(inMemory: true)
         let context = store.container.viewContext
         let inbox = TransactionInbox.shared
@@ -27,12 +32,14 @@ final class TransactionIntentPresentationTests: XCTestCase {
             while !inbox.pending.isEmpty {
                 browser.cancel()
                 inbox.presentNext(in: &browser, context: context)
+                guard let draft = browser.draft else { break }
+                inbox.didPresent(draft)
             }
-            window.rootViewController = original
+            window.isHidden = true
+            original.makeKey()
         }
 
         // Deliver the first request before creating the view that will present it.
-        window.rootViewController = UIViewController()
         let expense = NewExpenseIntent()
         expense.amount = "12,50"
         expense.note = "Test lunch"
@@ -59,7 +66,7 @@ final class TransactionIntentPresentationTests: XCTestCase {
                 existingSheet.dismiss(animated: false) { dismissed.resume() }
             }
         }
-        for _ in 0..<50 where root.presentedViewController == nil {
+        for _ in 0..<100 where root.presentedViewController == nil || !inbox.pending.isEmpty {
             try await Task.sleep(for: .milliseconds(50))
         }
         let editor = try XCTUnwrap(
@@ -71,6 +78,9 @@ final class TransactionIntentPresentationTests: XCTestCase {
         XCTAssertEqual(inbox.pending, [.init(kind: .income)])
         XCTAssertFalse(context.hasChanges)
         XCTAssertEqual(try context.count(for: Item.fetchRequest()), 0)
+        await withCheckedContinuation { dismissed in
+            root.dismiss(animated: false) { dismissed.resume() }
+        }
     }
 }
 #endif

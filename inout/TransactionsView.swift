@@ -121,6 +121,9 @@ struct TransactionsView: View {
                 browser.reveal(record)
             }
             .id(draft.id)
+            #if os(iOS)
+                .onAppear { inbox.didPresent(draft) }
+            #endif
         }
     }
 
